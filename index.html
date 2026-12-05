@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#007bff">
   <title>Мой Мессенджер</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
@@ -10,7 +11,7 @@
 <body>
   <div id="chat-container">
     <div id="chat-header">
-      <span>Чат</span>
+      <span>💬 Чат</span>
       <span id="message-count">0 сообщений</span>
     </div>
     <div id="messages"></div>
@@ -19,9 +20,9 @@
       <button id="cancel-reply">✕</button>
     </div>
     <div id="input-area">
-      <input type="text" id="username" placeholder="Твоё имя" value="Друг">
+      <input type="text" id="username" placeholder="Имя" maxlength="20">
       <input type="text" id="message-input" placeholder="Сообщение...">
-      <button id="send-btn">Отправить</button>
+      <button id="send-btn">➤</button>
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
