@@ -1,4 +1,3 @@
-// ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ SUPABASE
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
@@ -18,36 +17,55 @@ let replyTo = null;
 let userName = '';
 
 // ---------- Имя пользователя ----------
-function loadUser() {
+async function loadUser() {
   const saved = localStorage.getItem('chat_username');
   const firstVisit = localStorage.getItem('chat_visited');
 
   if (saved) {
     userName = saved;
   } else {
-    userName = 'Гость' + Math.floor(Math.random() * 9000 + 1000);
+    userName = await getNextGuestName();
     localStorage.setItem('chat_username', userName);
   }
   usernameInput.value = userName;
 
-  // Сохраняем ник при изменении
   usernameInput.addEventListener('input', () => {
     const val = usernameInput.value.trim() || 'Аноним';
     userName = val;
     localStorage.setItem('chat_username', val);
   });
 
-  // Первый заход — сообщаем чату о новом участнике
   if (!firstVisit) {
     localStorage.setItem('chat_visited', '1');
     announceJoin(userName);
   }
 }
 
+// Получаем следующий номер гостя из базы
+async function getNextGuestName() {
+  const { data, error } = await db
+    .from('messages')
+    .select('username')
+    .like('username', 'Гость%');
+
+  if (error || !data) return 'Гость0001';
+
+  let max = 0;
+  data.forEach((row) => {
+    const match = row.username.match(/^Гость(\d+)$/);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > max) max = num;
+    }
+  });
+  const next = String(max + 1).padStart(4, '0');
+  return 'Гость' + next;
+}
+
 async function announceJoin(name) {
   const { error } = await db.from('messages').insert([{
     username: 'system',
-    content: `👋 ${name} присоединился к чату`,
+    content: `${name} присоединился к чату`,
     reply_to: null,
   }]);
   if (error) console.error('Ошибка announceJoin:', error);
@@ -192,9 +210,10 @@ function subscribeToNewMessages() {
 }
 
 // ---------- Запуск ----------
-loadUser();
-loadMessages();
-subscribeToNewMessages();
+loadUser().then(() => {
+  loadMessages();
+  subscribeToNewMessages();
+});
 sendBtn.addEventListener('click', sendMessage);
 messageInput.addEventListener('keypress', (e) => {
   if (e.key === 'Enter') sendMessage();
