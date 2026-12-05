@@ -14,26 +14,69 @@ const replyText = replyPreview.querySelector('.reply-text');
 const cancelReplyBtn = document.getElementById('cancel-reply');
 
 let totalMessages = 0;
-let replyTo = null; // { username, content }
+let replyTo = null;
+let userName = '';
+
+// ---------- Имя пользователя ----------
+function loadUser() {
+  const saved = localStorage.getItem('chat_username');
+  const firstVisit = localStorage.getItem('chat_visited');
+
+  if (saved) {
+    userName = saved;
+  } else {
+    userName = 'Гость' + Math.floor(Math.random() * 9000 + 1000);
+    localStorage.setItem('chat_username', userName);
+  }
+  usernameInput.value = userName;
+
+  // Сохраняем ник при изменении
+  usernameInput.addEventListener('input', () => {
+    const val = usernameInput.value.trim() || 'Аноним';
+    userName = val;
+    localStorage.setItem('chat_username', val);
+  });
+
+  // Первый заход — сообщаем чату о новом участнике
+  if (!firstVisit) {
+    localStorage.setItem('chat_visited', '1');
+    announceJoin(userName);
+  }
+}
+
+async function announceJoin(name) {
+  const { error } = await db.from('messages').insert([{
+    username: 'system',
+    content: `👋 ${name} присоединился к чату`,
+    reply_to: null,
+  }]);
+  if (error) console.error('Ошибка announceJoin:', error);
+}
 
 // ---------- Счётчик ----------
 function updateCount() {
   messageCount.textContent = totalMessages + ' сообщений';
 }
 
-// ---------- Добавление сообщения на экран ----------
+// ---------- Добавление сообщения ----------
 function addMessageToScreen(msg) {
+  if (msg.username === 'system') {
+    const sys = document.createElement('div');
+    sys.classList.add('system-message');
+    sys.textContent = msg.content;
+    messagesDiv.appendChild(sys);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    return;
+  }
+
   const msgElement = document.createElement('div');
   msgElement.classList.add('message');
   msgElement.dataset.id = msg.id;
   msgElement.dataset.username = msg.username;
   msgElement.dataset.content = msg.content;
 
-  if (msg.username === usernameInput.value) {
-    msgElement.classList.add('own');
-  }
+  if (msg.username === userName) msgElement.classList.add('own');
 
-  // цитата ответа
   if (msg.reply_to) {
     const quote = document.createElement('div');
     quote.className = 'reply-quote';
@@ -52,17 +95,14 @@ function addMessageToScreen(msg) {
   msgElement.appendChild(text);
   messagesDiv.appendChild(msgElement);
 
-  // свайп влево для ответа
   attachSwipeReply(msgElement, msg);
-
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
 
 // ---------- Свайп влево ----------
 function attachSwipeReply(el, msg) {
-  let startX = 0;
-  let startY = 0;
-  let swiping = false;
+  if (msg.username === 'system') return;
+  let startX = 0, startY = 0, swiping = false;
 
   el.addEventListener('touchstart', (e) => {
     startX = e.touches[0].clientX;
@@ -74,7 +114,6 @@ function attachSwipeReply(el, msg) {
   el.addEventListener('touchmove', (e) => {
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
-
     if (Math.abs(dx) > Math.abs(dy) && dx < 0) {
       swiping = true;
       const shift = Math.max(dx, -80);
@@ -91,7 +130,6 @@ function attachSwipeReply(el, msg) {
   });
 }
 
-// ---------- Установка ответа ----------
 function setReply(msg) {
   replyTo = { username: msg.username, content: msg.content };
   replyText.textContent = `Ответ: ${msg.username} — ${msg.content}`;
@@ -103,37 +141,30 @@ function clearReply() {
   replyTo = null;
   replyPreview.classList.remove('show');
 }
-
 cancelReplyBtn.addEventListener('click', clearReply);
 
-// ---------- Загрузка истории ----------
+// ---------- Загрузка ----------
 async function loadMessages() {
   const { data, error } = await db
     .from('messages')
     .select('*')
     .order('created_at', { ascending: true });
 
-  if (error) {
-    console.error('Ошибка загрузки:', error);
-    return;
-  }
+  if (error) { console.error('Ошибка загрузки:', error); return; }
   totalMessages = 0;
-  data.forEach((msg) => {
-    addMessageToScreen(msg);
-    totalMessages++;
-  });
+  data.forEach((msg) => { addMessageToScreen(msg); totalMessages++; });
   updateCount();
 }
 
 // ---------- Отправка ----------
 async function sendMessage() {
   const content = messageInput.value.trim();
-  const username = usernameInput.value.trim() || 'Аноним';
+  const username = userName || 'Аноним';
   if (!content) return;
 
   const payload = {
-    username: username,
-    content: content,
+    username,
+    content,
     reply_to: replyTo ? `${replyTo.username}: ${replyTo.content}` : null,
   };
 
@@ -161,6 +192,7 @@ function subscribeToNewMessages() {
 }
 
 // ---------- Запуск ----------
+loadUser();
 loadMessages();
 subscribeToNewMessages();
 sendBtn.addEventListener('click', sendMessage);
