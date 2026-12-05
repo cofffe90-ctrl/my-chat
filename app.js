@@ -1,6 +1,6 @@
 // ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ SUPABASE
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
-const SUPABASE_ANON_KEY = 'СЮДА_ВСТАВЬ_КЛЮЧ_КОТОРЫЙ_НАЧИНАЕТСЯ_С_sb_publishable_';
+const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
 const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
