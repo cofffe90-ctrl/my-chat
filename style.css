@@ -14,6 +14,21 @@ body {
   background: white;
   box-shadow: 0 0 10px rgba(0,0,0,0.1);
 }
+#chat-header {
+  padding: 12px 15px;
+  background: #007bff;
+  color: white;
+  font-weight: bold;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#message-count {
+  font-size: 0.85em;
+  background: rgba(255,255,255,0.25);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
 #messages {
   flex: 1;
   overflow-y: auto;
@@ -26,6 +41,9 @@ body {
   background-color: #e4e6eb;
   max-width: 70%;
   word-wrap: break-word;
+  position: relative;
+  touch-action: pan-y;
+  transition: transform 0.15s ease;
 }
 .message.own {
   background-color: #007bff;
@@ -41,6 +59,16 @@ body {
 .message.own .sender {
   color: #ddd;
 }
+.message .reply-quote {
+  font-size: 0.8em;
+  border-left: 3px solid #999;
+  padding-left: 6px;
+  margin-bottom: 4px;
+  opacity: 0.8;
+}
+.message.own .reply-quote {
+  border-left-color: #ddd;
+}
 #input-area {
   display: flex;
   padding: 10px;
@@ -53,6 +81,7 @@ body {
   padding: 10px;
   border: 1px solid #ccc;
   border-radius: 20px;
+  font-size: 16px; /* фикс зума */
 }
 #message-input {
   flex: 1;
@@ -60,6 +89,7 @@ body {
   border: 1px solid #ccc;
   border-radius: 20px;
   margin-right: 5px;
+  font-size: 16px; /* фикс зума */
 }
 #send-btn {
   padding: 10px 20px;
@@ -68,4 +98,30 @@ body {
   color: white;
   border-radius: 20px;
   cursor: pointer;
+}
+#reply-preview {
+  display: none;
+  padding: 8px 12px;
+  background: #eef3ff;
+  border-top: 1px solid #d0dcff;
+  font-size: 0.85em;
+  color: #333;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#reply-preview.show {
+  display: flex;
+}
+#reply-preview .reply-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#cancel-reply {
+  background: none;
+  border: none;
+  font-size: 1.2em;
+  cursor: pointer;
+  color: #666;
 }
