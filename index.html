@@ -2,14 +2,22 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Мой Мессенджер</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <div id="chat-container">
+    <div id="chat-header">
+      <span>Чат</span>
+      <span id="message-count">0 сообщений</span>
+    </div>
     <div id="messages"></div>
+    <div id="reply-preview">
+      <span class="reply-text"></span>
+      <button id="cancel-reply">✕</button>
+    </div>
     <div id="input-area">
       <input type="text" id="username" placeholder="Твоё имя" value="Друг">
       <input type="text" id="message-input" placeholder="Сообщение...">
