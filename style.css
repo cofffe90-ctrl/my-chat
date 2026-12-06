@@ -98,7 +98,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .btn-create { background: #007bff; color: white; }
 
 /* ========================================= */
-/* СТИЛИ ДЛЯ ЛИЧНЫХ ЧАТОВ (добавлены поверх) */
+/* СТИЛИ ДЛЯ ЛИЧНЫХ ЧАТОВ И СВАЙПА (добавлено) */
 /* ========================================= */
 
 /* Плавное появление */
@@ -121,7 +121,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 #new-chat-modal { animation: fadeIn 0.2s ease-out; }
 .modal-content { animation: scaleIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 
-/* Свайп для удаления */
+/* Свайп для удаления (только для личных чатов) */
 .chat-item.swipeable { padding: 0; position: relative; overflow: hidden; display: block; }
 .chat-content { display: flex; padding: 15px; background: white; position: relative; z-index: 2; transition: transform 0.2s ease; align-items: center; width: 100%; }
 .swipe-delete-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #ff3b30; color: white; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; font-weight: bold; z-index: 1; }
