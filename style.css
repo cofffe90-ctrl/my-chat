@@ -22,7 +22,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .chat-list { flex: 1; overflow-y: auto; }
 .chat-item { display: flex; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; align-items: center; }
 .chat-item:hover { background: #f9f9f9; }
-.chat-avatar { width: 50px; height: 50px; background: #e4e6eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 15px; }
+.chat-avatar { width: 50px; height: 50px; background: #e4e6eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 15px; flex-shrink: 0; }
 .chat-name { font-weight: bold; color: #333; }
 .chat-preview { color: #888; font-size: 0.9em; margin-top: 5px; }
 
@@ -51,7 +51,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   padding: 5px; text-align: center; box-shadow: none; width: 100%; font-style: italic;
 }
 
-/* Блок ответа (ПЛАШКА НАД ПОЛЕМ ВВОДА) */
+/* Блок ответа */
 #reply-box {
   display: flex; justify-content: space-between; align-items: center; background: #f0f2f5;
   padding: 10px 15px; border-left: 4px solid #007bff; margin: 0 10px; border-radius: 8px;
@@ -98,14 +98,14 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .btn-create { background: #007bff; color: white; }
 
 /* ========================================= */
-/* СТИЛИ ДЛЯ ЛИЧНЫХ ЧАТОВ И СВАЙПА (добавлено) */
+/* СТИЛИ ДЛЯ ЛИЧНЫХ ЧАТОВ (добавлены поверх) */
 /* ========================================= */
 
-/* Плавное появление сообщения */
+/* Плавное появление */
 @keyframes popIn { from { opacity: 0; } to { opacity: 1; } }
 .message { animation: popIn 0.2s ease-out forwards; }
 
-/* Красивая палочка для ответа */
+/* Палочка ответа */
 .message .reply-quote {
   font-size: 0.85em; border-left: 3px solid #007bff; background: #e8f0fe;
   color: #555; padding: 6px 10px; margin-bottom: 6px; border-radius: 4px;
@@ -115,17 +115,13 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   border-left: 3px solid #ffffff; background: rgba(255, 255, 255, 0.2); color: #ffffff;
 }
 
-/* Плавное появление модалки */
+/* Модалка */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes scaleIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 #new-chat-modal { animation: fadeIn 0.2s ease-out; }
 .modal-content { animation: scaleIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 
-/* ВАЖНО: Стили для свайпа, которые не ломают твой старый дизайн */
-.chat-item { padding: 0 !important; border-bottom: 1px solid #eee; position: relative; overflow: hidden; display: block !important; }
+/* Свайп для удаления */
+.chat-item.swipeable { padding: 0; position: relative; overflow: hidden; display: block; }
 .chat-content { display: flex; padding: 15px; background: white; position: relative; z-index: 2; transition: transform 0.2s ease; align-items: center; width: 100%; }
-.swipe-delete-bg { 
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #ff3b30; 
-  color: white; display: flex; align-items: center; justify-content: flex-end; 
-  padding-right: 20px; font-weight: bold; z-index: 1; 
-}
+.swipe-delete-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #ff3b30; color: white; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; font-weight: bold; z-index: 1; }
