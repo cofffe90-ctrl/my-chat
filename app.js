@@ -101,14 +101,17 @@ async function loadChatList() {
   }
 }
 
-// Свайп для удаления (срабатывает при проведении до середины экрана)
+// --- СВАЙП ДЛЯ УДАЛЕНИЯ (ТОЛЬКО С ПРАВОГО КРАЯ И ЧЕРЕЗ ПОЛ ЭКРАНА) ---
 function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false;
   const content = el.querySelector('.chat-content');
   
   el.addEventListener('touchstart', (e) => {
-    // Свайп начинается только если палец справа (последние 30% экрана)
-    if (e.touches[0].clientX < window.innerWidth * 0.7) return;
+    // 1. Проверяем, что нажали именно на правый край (последние 30% ширины экрана)
+    if (e.touches[0].clientX < window.innerWidth * 0.7) {
+      isDragging = false;
+      return;
+    }
     startX = e.touches[0].clientX;
     isDragging = true;
     content.style.transition = 'none';
@@ -118,7 +121,9 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
-    if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
+    if (deltaX < 0) {
+      content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
+    }
   }, { passive: true });
 
   el.addEventListener('touchend', () => {
@@ -127,11 +132,15 @@ function setupSwipeToDelete(el, chatId, container) {
     content.style.transition = 'transform 0.2s ease';
     const deltaX = currentX - startX;
     
-    // Порог срабатывания: провести до середины экрана (50% ширины)
+    // 2. Порог удаления: нужно провести хотя бы 50% ширины экрана
     if (deltaX < -window.innerWidth * 0.5) {
       content.style.transform = 'translateX(-100%)';
-      setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
+      setTimeout(async () => { 
+        await db.from('chats').delete().eq('id', chatId); 
+        el.remove(); 
+      }, 200);
     } else {
+      // Если не дотянули — возвращаем на место
       content.style.transform = 'translateX(0)';
     }
     startX = 0; currentX = 0;
@@ -192,9 +201,8 @@ async function loadMessages() {
   messagesDiv.innerHTML = '';
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
   
-  // ИСПРАВЛЕНИЕ: Ищем сообщения, где chat_id пустой (не важно, null это или пустая строка)
   if (currentChatId === 'global') {
-    query = query.is('chat_id', null); // В Supabase пустые ячейки обычно null
+    query = query.is('chat_id', null); 
   } else {
     query = query.eq('chat_id', currentChatId);
   }
