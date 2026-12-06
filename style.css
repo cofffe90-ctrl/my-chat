@@ -45,10 +45,19 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .message .sender { font-size: 0.75em; color: #888; margin-bottom: 3px; font-weight: bold; }
 .message.own .sender { color: #cce5ff; }
 
-/* СИСТЕМНЫЕ СООБЩЕНИЯ */
+/* СИСТЕМНЫЕ СООБЩЕНИЯ (теперь это серый пузырь по центру) */
 .message.system {
-  align-self: center; background: transparent; color: #999; font-size: 0.85em;
-  padding: 5px; text-align: center; box-shadow: none; width: 100%; font-style: italic;
+  align-self: center; 
+  background: #e4e6eb; /* Серый, как у собеседника */
+  color: #555; 
+  font-size: 0.85em;
+  padding: 8px 14px; 
+  text-align: center; 
+  border-radius: 15px; /* Скругления как у пузырей */
+  box-shadow: none; 
+  max-width: 85%;
+  font-style: normal; /* Убрал курсив */
+  margin: 5px 0; /* Немного отступа сверху/снизу */
 }
 
 /* Блок ответа (ПЛАШКА НАД ПОЛЕМ ВВОДА) */
@@ -104,13 +113,13 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 @keyframes popIn { from { opacity: 0; } to { opacity: 1; } }
 .message { animation: popIn 0.2s ease-out forwards; }
 
-/* ==== НОВЫЕ ЦВЕТА ДЛЯ ОТВЕТОВ ==== */
+/* ЦВЕТА ДЛЯ ОТВЕТОВ */
 
-/* Ответ на ЧУЖОЕ сообщение (серый фон, темный текст) */
+/* Ответ на ЧУЖОЕ сообщение */
 .message .reply-quote {
   font-size: 0.85em; 
   border-left: 3px solid #999; 
-  background: rgba(0, 0, 0, 0.05); /* Легкий темный оттенок поверх серого фона */
+  background: rgba(0, 0, 0, 0.05);
   color: #555; 
   padding: 6px 10px; 
   margin-bottom: 6px; 
@@ -120,10 +129,10 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   text-overflow: ellipsis;
 }
 
-/* Ответ на ТВОЕ сообщение (синий фон, белый текст) */
+/* Ответ на ТВОЕ сообщение */
 .message.own .reply-quote {
   border-left: 3px solid #cce5ff; 
-  background: rgba(255, 255, 255, 0.2); /* Полупрозрачный белый поверх синего */
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
