@@ -32,27 +32,22 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
 });
 
 
-// --- НАВИГАЦИЯ (ИСПРАВЛЕНА) ---
+// --- НАВИГАЦИЯ ---
 function switchTab(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
   const chatsScreen = document.getElementById('screen-chats');
   const profileScreen = document.getElementById('screen-profile');
 
-  // Если мы сейчас в чате, и нажали на нижнюю панель
-  if (chatRoom.classList.contains('active')) {
-    chatRoom.classList.remove('active'); // Чат плавно уезжает вправо
-  }
+  if (chatRoom.classList.contains('active')) chatRoom.classList.remove('active');
 
-  // Переключение между главными вкладками
   if (tab === 'chats') {
-    profileScreen.classList.remove('active'); // Профиль уезжает
-    chatsScreen.classList.add('active'); // Чаты выезжают
+    profileScreen.classList.remove('active'); 
+    chatsScreen.classList.add('active'); 
   } else if (tab === 'profile') {
-    chatsScreen.classList.remove('active'); // Чаты уезжают
-    profileScreen.classList.add('active'); // Профиль выезжает
+    chatsScreen.classList.remove('active'); 
+    profileScreen.classList.add('active'); 
   }
 
-  // Обновляем нижние кнопки
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
 }
@@ -128,10 +123,9 @@ async function loadMessages() {
 function addMessageToScreen(msg, isNew = false) {
   const msgElement = document.createElement('div');
   
-  // ЖЕСТКАЯ ПРОВЕРКА НА СИСТЕМНОЕ СООБЩЕНИЕ
   if (msg.username === 'Система') {
     msgElement.classList.add('message', 'system');
-    msgElement.innerText = msg.content; // Только текст, по центру
+    msgElement.innerText = msg.content; 
   } else {
     msgElement.classList.add('message');
     if (msg.username === myProfile.name) {
@@ -145,7 +139,7 @@ function addMessageToScreen(msg, isNew = false) {
 
     let replyHtml = '';
     if (msg.reply_text) {
-      replyHtml = `<div style="font-size:0.8em; color:rgba(0,0,0,0.5); border-left:2px solid #fff; padding-left:5px; margin-bottom:5px;">${msg.reply_text}</div>`;
+      replyHtml = `<div class="reply-quote">${msg.reply_text}</div>`;
     }
 
     msgElement.innerHTML = `<div class="sender">${msg.username}</div>${replyHtml}<div>${msg.content}</div>`;
@@ -169,16 +163,26 @@ async function sendMessage() {
   
   if (replyTo) {
     msgData.reply_text = `${replyTo.username}: ${replyTo.content.substring(0, 20)}...`;
-    cancelReply();
   }
 
   sendBtn.disabled = true;
+  
+  // 1. Отправляем в базу
   const { error } = await db.from('messages').insert([msgData]);
   
   if (!error) {
+    // 2. Очищаем поле и блок ответа
     messageInput.value = '';
+    cancelReply(); 
     messageCount++; 
     updateTitle();
+
+    // 3. СРАЗУ РИСУЕМ СООБЩЕНИЕ НА ЭКРАНЕ
+    addMessageToScreen({ 
+      username: myProfile.name, 
+      content: content, 
+      reply_text: msgData.reply_text 
+    });
   }
   sendBtn.disabled = false;
 }
@@ -250,4 +254,9 @@ window.onload = () => {
   subscribeToNewMessages();
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+  
+  // Принудительно показываем нижнюю панель и экран чатов при загрузке
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-chats').classList.add('active');
+  document.getElementById('bottom-nav').style.display = 'flex';
 };
