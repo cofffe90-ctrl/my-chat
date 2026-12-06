@@ -6,18 +6,17 @@ let myProfile = null;
 
 // --- АВТОРИЗАЦИЯ ---
 
-// Генератор свободного ID
+// Поиск свободного ID
 document.getElementById('generate-id-btn').addEventListener('click', async () => {
   const btn = document.getElementById('generate-id-btn');
   const input = document.getElementById('auth-id-input');
   
   btn.disabled = true;
-  btn.innerText = '⏳'; // Показываем загрузку
+  btn.innerText = 'Ищем свободный ID...'; // Показываем процесс
 
   let isFree = false;
   let randomId = '';
 
-  // Крутим цикл, пока не найдем свободный ID
   while (!isFree) {
     randomId = Math.floor(1000 + Math.random() * 9000).toString();
     const { data } = await db.from('profiles').select('short_id').eq('short_id', randomId);
@@ -29,7 +28,7 @@ document.getElementById('generate-id-btn').addEventListener('click', async () =>
 
   input.value = randomId;
   btn.disabled = false;
-  btn.innerText = '🎲';
+  btn.innerText = 'Подобрать свободный ID'; // Возвращаем текст обратно
 });
 
 // Вход
@@ -74,7 +73,7 @@ document.getElementById('register-btn').addEventListener('click', async () => {
 
   if (authError) {
     if (authError.message.includes('already registered')) {
-      alert('Этот ID уже занят. Нажмите на кубик 🎲, чтобы подобрать свободный.');
+      alert('Этот ID уже занят. Введите другой или нажмите «Подобрать свободный ID».');
     } else {
       alert('Ошибка регистрации: ' + authError.message);
     }
@@ -150,7 +149,7 @@ async function checkSession() {
 }
 
 
-// --- ОСТАЛЬНОЙ КОД (ЧАТ, НАВИГАЦИЯ, СВАЙПЫ) ---
+// --- ОСТАЛЬНОЙ КОД ---
 function switchTab(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
   const chatsScreen = document.getElementById('screen-chats');
