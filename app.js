@@ -7,42 +7,37 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 
 async function initProfile() {
-  // 1. Если в localStorage нет профиля — создаем локально
   if (!myProfile) {
     const randomId = Math.floor(1000 + Math.random() * 9000).toString();
     myProfile = { id: randomId, name: 'Аноним' };
     localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   }
   
-  // 2. Обновляем интерфейс
   document.getElementById('profile-id').innerText = myProfile.id;
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
 
-  // 3. АВТОМАТИЧЕСКАЯ ПРОВЕРКА В БАЗЕ
   try {
+    // Пытаемся найти профиль в базе
     const { data, error } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
     
     if (error) {
-      console.error("Ошибка проверки профиля:", error);
-      return;
+      console.error("Ошибка чтения:", error);
     }
 
     if (!data || data.length === 0) {
-      // Профиля нет в базе — создаем!
-      console.log("Профиль не найден в базе, создаю...");
-      await db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]);
+      // Если нет — создаем
+      console.log("Создаю профиль в базе:", myProfile);
+      const { error: insertError } = await db.from('profiles').insert([
+        { short_id: myProfile.id, username: myProfile.name }
+      ]);
+      if (insertError) console.error("Ошибка создания:", insertError);
     } else {
-      // Профиль есть — если имя изменилось на другом устройстве, синхронизируем
-      if (data[0].username !== myProfile.name) {
-        myProfile.name = data[0].username;
-        localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
-        document.getElementById('profile-display-name').innerText = myProfile.name;
-        document.getElementById('profile-name-input').value = myProfile.name;
-      }
+      // Если есть — обновляем имя на всякий случай
+      await db.from('profiles').update({ username: myProfile.name }).eq('short_id', myProfile.id);
     }
   } catch (e) {
-    console.error("Ошибка при работе с базой:", e);
+    console.error("Критическая ошибка:", e);
   }
 }
 
@@ -54,18 +49,8 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
-  // Обновляем или создаем в базе
-  try {
-    const { data } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
-    if (data && data.length > 0) {
-      await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
-    } else {
-      await db.from('profiles').insert([{ short_id: myProfile.id, username: newName }]);
-    }
-    alert('Имя успешно изменено!');
-  } catch (e) {
-    alert('Ошибка сохранения: ' + e.message);
-  }
+  await db.from('profiles').upsert([{ short_id: myProfile.id, username: newName }]);
+  alert('Имя успешно изменено!');
 });
 
 
@@ -287,7 +272,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.onload = () => {
-  // Сначала проверяем/создаем профиль, и только потом грузим сообщения
   initProfile().then(() => {
     loadMessages();
     subscribeToNewMessages();
