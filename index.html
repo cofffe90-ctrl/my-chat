@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AirNet</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=11">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -12,9 +12,10 @@
     <!-- ЭКРАН 1: ВКЛАДКА ЧАТЫ -->
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
-      <div class="chat-list">
-        <div class="chat-item" onclick="openChat()">
-          <div class="chat-avatar">💬</div>
+      <div class="chat-list" id="chat-list-container">
+        <!-- Сюда будут добавляться чаты -->
+        <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
+          <div class="chat-avatar">🌐</div>
           <div class="chat-info">
             <div class="chat-name">Общий чат</div>
             <div class="chat-preview">Кликни, чтобы открыть</div>
@@ -27,7 +28,7 @@
     <!-- ЭКРАН 2: ОКНО ЧАТА -->
     <div id="screen-chat-room" class="screen">
       <div class="header chat-header">
-        <span>Общий чат</span>
+        <button onclick="goBackToChats()" style="background:none; border:none; color:white; font-size:1.5em; cursor:pointer; margin-right:10px;">←</button>
         <span id="chat-title">0 сообщений</span>
       </div>
       
@@ -55,8 +56,7 @@
         <h2 id="profile-display-name">Загрузка...</h2>
         
         <div class="profile-stats">
-          <p>ID: <strong id="profile-id">....</strong></p>
-          <p>Ранг: <strong>0</strong></p>
+          <p>Ваш ID: <strong id="profile-id">....</strong></p>
         </div>
         
         <div class="input-group">
@@ -92,6 +92,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
