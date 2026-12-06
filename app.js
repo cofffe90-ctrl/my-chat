@@ -6,17 +6,30 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // --- УПРАВЛЕНИЕ ПРОФИЛЕМ ---
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 
-function initProfile() {
+async function initProfile() {
   if (!myProfile) {
     const randomId = Math.floor(1000 + Math.random() * 9000).toString();
     myProfile = { id: randomId, name: 'Аноним' };
     localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
-    db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]).then();
   }
   
   document.getElementById('profile-id').innerText = myProfile.id;
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
+
+  // ГЛАВНЫЙ ФИКС: Проверяем, есть ли наш профиль в базе. Если нет — создаем.
+  const { data } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
+  
+  if (!data || data.length === 0) {
+    // Нас нет в базе (база чистилась) — создаем заново
+    await db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]);
+  } else {
+    // Мы есть в базе — синхронизируем имя
+    myProfile.name = data[0].username;
+    localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
+    document.getElementById('profile-display-name').innerText = myProfile.name;
+    document.getElementById('profile-name-input').value = myProfile.name;
+  }
 }
 
 document.getElementById('save-name-btn').addEventListener('click', async () => {
@@ -27,7 +40,13 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
-  await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
+  // Обновляем имя в базе (если профиля нет — создаем)
+  const { data } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
+  if (data && data.length > 0) {
+    await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
+  } else {
+    await db.from('profiles').insert([{ short_id: myProfile.id, username: newName }]);
+  }
   alert('Имя успешно изменено!');
 });
 
@@ -66,13 +85,12 @@ const modal = document.getElementById('new-chat-modal');
 document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
 
 function closeModal() {
-  // Плавно скрываем
   modal.style.opacity = '0';
   setTimeout(() => {
     modal.style.display = 'none';
-    modal.style.opacity = '1'; // Возвращаем для следующего открытия
+    modal.style.opacity = '1';
     document.getElementById('search-id-input').value = '';
-  }, 200); // Ждем 200мс (время анимации)
+  }, 200);
 }
 
 async function createNewChat() {
@@ -172,17 +190,14 @@ async function sendMessage() {
 
   sendBtn.disabled = true;
   
-  // 1. Отправляем в базу
   const { error } = await db.from('messages').insert([msgData]);
   
   if (!error) {
-    // 2. Очищаем поле и блок ответа
     messageInput.value = '';
     cancelReply(); 
     messageCount++; 
     updateTitle();
 
-    // 3. СРАЗУ РИСУЕМ СООБЩЕНИЕ НА ЭКРАНЕ
     addMessageToScreen({ 
       username: myProfile.name, 
       content: content, 
@@ -254,13 +269,15 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.onload = () => {
-  initProfile();
-  loadMessages();
-  subscribeToNewMessages();
+  // initProfile теперь асинхронная, поэтому запускаем её и ждем завершения перед загрузкой сообщений
+  initProfile().then(() => {
+    loadMessages();
+    subscribeToNewMessages();
+  });
+  
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
   
-  // Принудительно показываем нижнюю панель и экран чатов при загрузке
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-chats').classList.add('active');
   document.getElementById('bottom-nav').style.display = 'flex';
