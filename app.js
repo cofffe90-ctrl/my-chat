@@ -40,12 +40,6 @@ function switchTab(tab) {
   document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
 }
 
-function goBackToChats() {
-  document.getElementById('screen-chat-room').classList.remove('active');
-  document.getElementById('screen-chats').classList.add('active');
-  loadChatList();
-}
-
 async function openGlobalChat() {
   currentChatId = 'global';
   document.getElementById('chat-title-name').innerText = 'Общий чат';
@@ -101,19 +95,18 @@ async function loadChatList() {
   }
 }
 
-// --- СВАЙП ДЛЯ УДАЛЕНИЯ (ТОЛЬКО С ПРАВОГО КРАЯ И ЧЕРЕЗ ПОЛ ЭКРАНА) ---
+// --- СВАЙП ДЛЯ УДАЛЕНИЯ (СТРОГО ПО ДВИЖЕНИЮ) ---
 function setupSwipeToDelete(el, chatId, container) {
-  let startX = 0, currentX = 0, isDragging = false;
+  let startX = 0, currentX = 0, isDragging = false, hasMoved = false;
   const content = el.querySelector('.chat-content');
   
   el.addEventListener('touchstart', (e) => {
-    // 1. Проверяем, что нажали именно на правый край (последние 30% ширины экрана)
-    if (e.touches[0].clientX < window.innerWidth * 0.7) {
-      isDragging = false;
-      return;
-    }
+    // Начинаем только если нажали на правый край (последние 30% экрана)
+    if (e.touches[0].clientX < window.innerWidth * 0.7) return;
     startX = e.touches[0].clientX;
+    currentX = startX;
     isDragging = true;
+    hasMoved = false; // Сбрасываем флаг движения
     content.style.transition = 'none';
   }, { passive: true });
 
@@ -121,6 +114,10 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
+    
+    // Если сдвинули хотя бы на 5 пикселей — считаем, что это свайп, а не клик
+    if (Math.abs(deltaX) > 5) hasMoved = true;
+
     if (deltaX < 0) {
       content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
     }
@@ -130,9 +127,16 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!isDragging) return;
     isDragging = false;
     content.style.transition = 'transform 0.2s ease';
-    const deltaX = currentX - startX;
     
-    // 2. Порог удаления: нужно провести хотя бы 50% ширины экрана
+    const deltaX = currentX - startX;
+
+    // Если движения не было (это был клик), просто возвращаем на место и ничего не удаляем
+    if (!hasMoved) {
+      content.style.transform = 'translateX(0)';
+      return;
+    }
+
+    // Если провели больше половины экрана — удаляем
     if (deltaX < -window.innerWidth * 0.5) {
       content.style.transform = 'translateX(-100%)';
       setTimeout(async () => { 
@@ -140,10 +144,10 @@ function setupSwipeToDelete(el, chatId, container) {
         el.remove(); 
       }, 200);
     } else {
-      // Если не дотянули — возвращаем на место
+      // Иначе возвращаем на место
       content.style.transform = 'translateX(0)';
     }
-    startX = 0; currentX = 0;
+    startX = 0; currentX = 0; hasMoved = false;
   });
 }
 
