@@ -2,14 +2,14 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AirNet</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <div id="app">
-    <!-- ЭКРАН 1: Вкладка ЧАТЫ -->
+    <!-- ЭКРАН 1: ВКЛАДКА ЧАТЫ -->
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
       <div class="chat-list">
@@ -21,15 +21,16 @@
           </div>
         </div>
       </div>
-      <!-- Кнопка нового чата -->
       <button id="new-chat-btn">Новый чат</button>
     </div>
 
     <!-- ЭКРАН 2: ОКНО ЧАТА -->
-    <div id="screen-chat-room" class="screen">
-      <div class="header">
-        <span id="chat-title">Общий чат (0)</span>
+    <div id="screen-chat-room" class="screen slide-screen">
+      <div class="header chat-header">
+        <span>Общий чат</span>
+        <span id="chat-title">0 сообщений</span>
       </div>
+      
       <div id="messages"></div>
       
       <!-- Блок ответа -->
@@ -47,7 +48,7 @@
       </div>
     </div>
 
-    <!-- ЭКРАН 3: Вкладка ПРОФИЛЬ -->
+    <!-- ЭКРАН 3: ВКЛАДКА ПРОФИЛЬ -->
     <div id="screen-profile" class="screen">
       <div class="header">Профиль</div>
       <div class="profile-content">
@@ -63,7 +64,7 @@
       </div>
     </div>
 
-    <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ (ВСЕГДА ВНИЗУ) -->
+    <!-- НИЖНЯЯ ПАНЕЛЬ -->
     <div id="bottom-nav">
       <button class="nav-btn active" id="nav-chats" onclick="switchTab('chats')">
         <span class="icon">💬</span> Чаты
@@ -74,7 +75,7 @@
     </div>
   </div>
 
-  <!-- ВСПЛЫВАЮЩЕЕ ОКНО ДЛЯ НОВОГО ЧАТА -->
+  <!-- ОКНО НОВОГО ЧАТА -->
   <div id="new-chat-modal">
     <div class="modal-content">
       <h3>Новый чат</h3>
