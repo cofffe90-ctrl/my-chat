@@ -1,8 +1,9 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
-// ВСТАВЬ СЮДА СВОЙ КЛЮЧ!
+// Твой ключ
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei'; 
 
-const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// ВАЖНО: Теперь клиент называется db, чтобы не было конфликта имен
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // --- УПРАВЛЕНИЕ ПРОФИЛЕМ ---
 let myProfile = JSON.parse(localStorage.getItem('myProfile'));
@@ -13,8 +14,7 @@ function initProfile() {
     myProfile = { id: randomId, name: 'Друг_' + randomId };
     localStorage.setItem('myProfile', JSON.stringify(myProfile));
     
-    // Сохраняем в базу
-    supabase.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]).then();
+    db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]).then();
   }
   
   document.getElementById('profile-id').innerText = myProfile.id;
@@ -30,7 +30,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   localStorage.setItem('myProfile', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
-  await supabase.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
+  await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
   alert('Имя успешно изменено!');
 });
 
@@ -69,7 +69,7 @@ const messageInput = document.getElementById('message-input');
 const sendBtn = document.getElementById('send-btn');
 
 async function loadMessages() {
-  const { data, error } = await supabase.from('messages').select('*').order('created_at', { ascending: true });
+  const { data, error } = await db.from('messages').select('*').order('created_at', { ascending: true });
   if (data) data.forEach(addMessageToScreen);
 }
 
@@ -87,7 +87,7 @@ function addMessageToScreen(msg, isNew = false) {
 
   if (isNew && msg.username !== myProfile.name) {
     if (document.hidden) {
-      document.title = `(1) Новое сообщение | Мессенджер`;
+      document.title = `(1) Новое сообщение | AirNet`;
     }
   }
 }
@@ -97,7 +97,7 @@ async function sendMessage() {
   if (!content) return;
 
   sendBtn.disabled = true;
-  const { error } = await supabase.from('messages').insert([{ username: myProfile.name, content: content }]);
+  const { error } = await db.from('messages').insert([{ username: myProfile.name, content: content }]);
   
   if (!error) messageInput.value = '';
   else alert('Ошибка: ' + error.message);
@@ -106,14 +106,14 @@ async function sendMessage() {
 }
 
 function subscribeToNewMessages() {
-  supabase.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+  db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     addMessageToScreen(payload.new, true);
   }).subscribe();
 }
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
-    document.title = "Наш Мессенджер";
+    document.title = "AirNet";
   }
 });
 
