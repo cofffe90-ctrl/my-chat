@@ -40,7 +40,6 @@ function switchTab(tab) {
   document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
 }
 
-// Функция для возврата из чата в список (вызывается при свайпе вправо или просто при клике на вкладку)
 function goBackToChats() {
   document.getElementById('screen-chat-room').classList.remove('active');
   document.getElementById('screen-chats').classList.add('active');
@@ -102,13 +101,13 @@ async function loadChatList() {
   }
 }
 
-// Свайп для удаления (теперь нужно свайпнуть почти до конца и только с правого края)
+// Свайп для удаления (срабатывает при проведении до середины экрана)
 function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false;
   const content = el.querySelector('.chat-content');
   
   el.addEventListener('touchstart', (e) => {
-    // Начинаем свайп только если палец у правого края (в последних 30% ширины)
+    // Свайп начинается только если палец справа (последние 30% экрана)
     if (e.touches[0].clientX < window.innerWidth * 0.7) return;
     startX = e.touches[0].clientX;
     isDragging = true;
@@ -119,7 +118,7 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
-    if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -100)}px)`;
+    if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
   }, { passive: true });
 
   el.addEventListener('touchend', () => {
@@ -128,8 +127,8 @@ function setupSwipeToDelete(el, chatId, container) {
     content.style.transition = 'transform 0.2s ease';
     const deltaX = currentX - startX;
     
-    // Порог удаления теперь 80% от ширины (прям через весь экран)
-    if (deltaX < -window.innerWidth * 0.8) {
+    // Порог срабатывания: провести до середины экрана (50% ширины)
+    if (deltaX < -window.innerWidth * 0.5) {
       content.style.transform = 'translateX(-100%)';
       setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
     } else {
@@ -152,10 +151,8 @@ async function createNewChat() {
   if (targetId === myProfile.id) { alert('Это ваш собственный ID.'); return; }
 
   const { data: profile, error: profileError } = await db.from('profiles').select('*').eq('short_id', targetId).single();
-  
   if (profileError || !profile) { alert('Профиль с таким ID не найден.'); return; }
 
-  // Проверяем, есть ли уже чат (чтобы не создавать дубликаты)
   const { data: existing } = await db.from('chats').select('*')
     .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
 
@@ -166,11 +163,7 @@ async function createNewChat() {
   }
 
   const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
-  if (chatError) { 
-    console.error('Ошибка чата:', chatError);
-    alert('Ошибка создания чата: ' + chatError.message); 
-    return; 
-  }
+  if (chatError) { alert('Ошибка создания чата: ' + chatError.message); return; }
   
   await db.from('messages').insert([{ 
     username: 'Система', 
@@ -199,9 +192,9 @@ async function loadMessages() {
   messagesDiv.innerHTML = '';
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
   
-  // ИСПРАВЛЕННЫЙ ЗАПРОС ДЛЯ ОБЩЕГО ЧАТА: ищем где chat_id пустой или null
+  // ИСПРАВЛЕНИЕ: Ищем сообщения, где chat_id пустой (не важно, null это или пустая строка)
   if (currentChatId === 'global') {
-    query = query.or('chat_id.is.null,chat_id.eq.');
+    query = query.is('chat_id', null); // В Supabase пустые ячейки обычно null
   } else {
     query = query.eq('chat_id', currentChatId);
   }
@@ -253,6 +246,8 @@ async function sendMessage() {
     messageCount++; 
     updateTitle(); 
     addMessageToScreen({ username: myProfile.name, content: content, reply_text: msgData.reply_text }); 
+  } else {
+    alert("Ошибка отправки: " + error.message);
   }
   sendBtn.disabled = false;
 }
@@ -290,7 +285,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) docu
 window.onload = () => {
   initProfile().then(() => {
     loadChatList();
-    // НЕ ОТКРЫВАЕМ ЧАТ СРАЗУ, а показываем список
     document.getElementById('screen-chats').classList.add('active');
     document.getElementById('bottom-nav').style.display = 'flex';
   });
