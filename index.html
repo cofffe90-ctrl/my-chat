@@ -9,11 +9,10 @@
 </head>
 <body>
   <div id="app">
-    <!-- ЭКРАН 1: Вкладка ЧАТЫ (Список чатов) -->
+    <!-- ЭКРАН 1: Вкладка ЧАТЫ -->
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
       <div class="chat-list">
-        <!-- Общий чат -->
         <div class="chat-item" onclick="openChat()">
           <div class="chat-avatar">💬</div>
           <div class="chat-info">
@@ -22,17 +21,26 @@
           </div>
         </div>
       </div>
-      <!-- Кнопка создания нового чата (пока не работает, добавим на 3 этапе) -->
-      <button id="new-chat-btn">+ Новый чат</button>
+      <!-- Кнопка нового чата -->
+      <button id="new-chat-btn">Новый чат</button>
     </div>
 
     <!-- ЭКРАН 2: ОКНО ЧАТА -->
     <div id="screen-chat-room" class="screen">
       <div class="header">
-        <button class="back-btn" onclick="goBack()">← Назад</button>
-        <span id="chat-title">Общий чат</span>
+        <span id="chat-title">Общий чат (0)</span>
       </div>
       <div id="messages"></div>
+      
+      <!-- Блок ответа -->
+      <div id="reply-box" style="display: none;">
+        <div class="reply-content">
+          <span>Ответ на: <span id="reply-name"></span></span>
+          <span id="reply-text"></span>
+        </div>
+        <button onclick="cancelReply()" class="cancel-reply">✖</button>
+      </div>
+
       <div id="input-area">
         <input type="text" id="message-input" placeholder="Сообщение...">
         <button id="send-btn">➤</button>
@@ -55,7 +63,7 @@
       </div>
     </div>
 
-    <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+    <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ (ВСЕГДА ВНИЗУ) -->
     <div id="bottom-nav">
       <button class="nav-btn active" id="nav-chats" onclick="switchTab('chats')">
         <span class="icon">💬</span> Чаты
@@ -63,6 +71,19 @@
       <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')">
         <span class="icon">👤</span> Профиль
       </button>
+    </div>
+  </div>
+
+  <!-- ВСПЛЫВАЮЩЕЕ ОКНО ДЛЯ НОВОГО ЧАТА -->
+  <div id="new-chat-modal">
+    <div class="modal-content">
+      <h3>Новый чат</h3>
+      <p>Введите ID друга (4 цифры)</p>
+      <input type="number" id="search-id-input" placeholder="Например: 7390">
+      <div class="modal-buttons">
+        <button onclick="closeModal()" class="btn-cancel">Отмена</button>
+        <button onclick="createNewChat()" class="btn-create">Создать</button>
+      </div>
     </div>
   </div>
 
