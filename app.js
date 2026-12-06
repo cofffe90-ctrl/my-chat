@@ -40,6 +40,7 @@ function switchTab(tab) {
   document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
 }
 
+// Функция для возврата из чата в список (вызывается при свайпе вправо или просто при клике на вкладку)
 function goBackToChats() {
   document.getElementById('screen-chat-room').classList.remove('active');
   document.getElementById('screen-chats').classList.add('active');
@@ -48,7 +49,7 @@ function goBackToChats() {
 
 async function openGlobalChat() {
   currentChatId = 'global';
-  document.getElementById('chat-title').innerText = 'Общий чат';
+  document.getElementById('chat-title-name').innerText = 'Общий чат';
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
   await loadMessages();
@@ -56,7 +57,7 @@ async function openGlobalChat() {
 
 async function openPersonalChat(chatId, partnerName) {
   currentChatId = chatId;
-  document.getElementById('chat-title').innerText = partnerName;
+  document.getElementById('chat-title-name').innerText = partnerName;
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
   await loadMessages();
@@ -65,7 +66,6 @@ async function openPersonalChat(chatId, partnerName) {
 // --- СПИСОК ЧАТОВ ---
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
-  // Общий чат возвращаем к исходному виду (как в твоем старом дизайне)
   container.innerHTML = `
     <div class="chat-item" onclick="openGlobalChat()">
       <div class="chat-avatar">💬</div>
@@ -102,25 +102,39 @@ async function loadChatList() {
   }
 }
 
+// Свайп для удаления (теперь нужно свайпнуть почти до конца и только с правого края)
 function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false;
   const content = el.querySelector('.chat-content');
   
-  el.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; isDragging = true; content.style.transition = 'none'; }, { passive: true });
+  el.addEventListener('touchstart', (e) => {
+    // Начинаем свайп только если палец у правого края (в последних 30% ширины)
+    if (e.touches[0].clientX < window.innerWidth * 0.7) return;
+    startX = e.touches[0].clientX;
+    isDragging = true;
+    content.style.transition = 'none';
+  }, { passive: true });
+
   el.addEventListener('touchmove', (e) => {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
     if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -100)}px)`;
   }, { passive: true });
+
   el.addEventListener('touchend', () => {
+    if (!isDragging) return;
     isDragging = false;
     content.style.transition = 'transform 0.2s ease';
     const deltaX = currentX - startX;
-    if (deltaX < -60) {
+    
+    // Порог удаления теперь 80% от ширины (прям через весь экран)
+    if (deltaX < -window.innerWidth * 0.8) {
       content.style.transform = 'translateX(-100%)';
       setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
-    } else { content.style.transform = 'translateX(0)'; }
+    } else {
+      content.style.transform = 'translateX(0)';
+    }
     startX = 0; currentX = 0;
   });
 }
@@ -139,27 +153,30 @@ async function createNewChat() {
 
   const { data: profile, error: profileError } = await db.from('profiles').select('*').eq('short_id', targetId).single();
   
-  if (profileError || !profile) {
-    alert('Профиль с таким ID не найден.');
-    return;
-  }
+  if (profileError || !profile) { alert('Профиль с таким ID не найден.'); return; }
 
+  // Проверяем, есть ли уже чат (чтобы не создавать дубликаты)
   const { data: existing } = await db.from('chats').select('*')
     .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
 
-  let chatId;
   if (existing) {
-    chatId = existing.id;
-  } else {
-    const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
-    if (chatError) { 
-      console.error('Ошибка чата:', chatError);
-      alert('Ошибка создания чата: ' + chatError.message); 
-      return; 
-    }
-    chatId = newChat.id;
-    await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: chatId }]);
+    alert(`Чат с ${profile.username} уже существует.`);
+    closeModal();
+    return;
   }
+
+  const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
+  if (chatError) { 
+    console.error('Ошибка чата:', chatError);
+    alert('Ошибка создания чата: ' + chatError.message); 
+    return; 
+  }
+  
+  await db.from('messages').insert([{ 
+    username: 'Система', 
+    content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, 
+    chat_id: newChat.id 
+  }]);
 
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
@@ -170,19 +187,24 @@ async function createNewChat() {
 const messagesDiv = document.getElementById('messages');
 const messageInput = document.getElementById('message-input');
 const sendBtn = document.getElementById('send-btn');
-const chatTitle = document.getElementById('chat-title');
+const chatTitleName = document.getElementById('chat-title-name');
+const chatTitleCount = document.getElementById('chat-title-count');
 let replyTo = null;
 let messageCount = 0;
 
 function getPlural(num, forms) { let n = Math.abs(num) % 100; let n1 = n % 10; if (n > 10 && n < 20) return forms[2]; if (n1 > 1 && n1 < 5) return forms[1]; if (n1 === 1) return forms[0]; return forms[2]; }
-function updateTitle() { chatTitle.innerText = `${messageCount} ${getPlural(messageCount, ['сообщение', 'сообщения', 'сообщений'])}`; }
+function updateTitle() { chatTitleCount.innerText = `${messageCount} ${getPlural(messageCount, ['сообщение', 'сообщения', 'сообщений'])}`; }
 
 async function loadMessages() {
   messagesDiv.innerHTML = '';
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
-  // ВЕРНУЛ СТАРЫЙ ЗАПРОС ДЛЯ ОБЩЕГО ЧАТА (все сообщения без chat_id)
-  if (currentChatId === 'global') query = query.is('chat_id', null); 
-  else query = query.eq('chat_id', currentChatId);
+  
+  // ИСПРАВЛЕННЫЙ ЗАПРОС ДЛЯ ОБЩЕГО ЧАТА: ищем где chat_id пустой или null
+  if (currentChatId === 'global') {
+    query = query.or('chat_id.is.null,chat_id.eq.');
+  } else {
+    query = query.eq('chat_id', currentChatId);
+  }
 
   const { data } = await query;
   if (data) {
@@ -237,9 +259,9 @@ async function sendMessage() {
 
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-    const isCurrent = (currentChatId === 'global' && payload.new.chat_id === null) || (payload.new.chat_id == currentChatId);
+    const isCurrent = (currentChatId === 'global' && (payload.new.chat_id === null || payload.new.chat_id === '')) || (payload.new.chat_id == currentChatId);
     if (isCurrent && payload.new.username !== myProfile.name) addMessageToScreen(payload.new, true);
-    if (payload.new.chat_id) loadChatList();
+    if (payload.new.chat_id) loadChatList(); 
   }).subscribe();
 }
 
@@ -268,12 +290,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) docu
 window.onload = () => {
   initProfile().then(() => {
     loadChatList();
-    openGlobalChat();
-    subscribeToNewMessages();
+    // НЕ ОТКРЫВАЕМ ЧАТ СРАЗУ, а показываем список
+    document.getElementById('screen-chats').classList.add('active');
+    document.getElementById('bottom-nav').style.display = 'flex';
   });
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-chats').classList.add('active');
-  document.getElementById('bottom-nav').style.display = 'flex';
 };
