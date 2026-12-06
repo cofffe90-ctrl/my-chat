@@ -12,9 +12,10 @@
     <!-- ЭКРАН 1: ВКЛАДКА ЧАТЫ -->
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
-      <div class="chat-list">
-        <div class="chat-item" onclick="openChat()">
-          <div class="chat-avatar">💬</div>
+      <div class="chat-list" id="chat-list-container">
+        <!-- Общий чат (всегда сверху) -->
+        <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
+          <div class="chat-avatar">🌐</div>
           <div class="chat-info">
             <div class="chat-name">Общий чат</div>
             <div class="chat-preview">Кликни, чтобы открыть</div>
@@ -27,7 +28,7 @@
     <!-- ЭКРАН 2: ОКНО ЧАТА -->
     <div id="screen-chat-room" class="screen">
       <div class="header chat-header">
-        <span>Общий чат</span>
+        <button onclick="goBackToChats()" style="background:none; border:none; color:white; font-size:1.5em; cursor:pointer; margin-right:10px;">←</button>
         <span id="chat-title">0 сообщений</span>
       </div>
       
