@@ -140,7 +140,6 @@ async function checkSession() {
     const { data: profile } = await db.from('profiles').select('*').eq('id', session.user.id).single();
     
     if (profile) {
-      // Всё хорошо, профиль найден
       myProfile = { id: profile.short_id, name: profile.username };
       localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
       document.getElementById('profile-id').innerText = myProfile.id;
@@ -149,13 +148,11 @@ async function checkSession() {
       
       enterApp();
     } else {
-      // СЕССИЯ ЕСТЬ, А ПРОФИЛЯ НЕТ (базу очистили). РАЗЛОГИНИВАЕМ!
       await db.auth.signOut();
       showScreen('screen-login');
       document.getElementById('bottom-nav').style.display = 'none';
     }
   } else {
-    // Сессии нет
     showScreen('screen-login');
     document.getElementById('bottom-nav').style.display = 'none';
   }
@@ -285,11 +282,8 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   alert('Имя успешно изменено!');
 });
 
-// --- ЗАПУСК ---
+// --- ЗАПУСК (БЕЗ ОЧИСТКИ ПАМЯТИ) ---
 window.onload = () => {
-  // ПРИНУДИТЕЛЬНО ОЧИЩАЕМ ПАМЯТЬ БРАУЗЕРА ОТ СТАРЫХ ТЕСТОВ
-  localStorage.clear(); 
-  
   checkSession();
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
