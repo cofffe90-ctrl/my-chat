@@ -9,8 +9,30 @@
 </head>
 <body>
   <div id="app">
+    <!-- ЭКРАН 0: АВТОРИЗАЦИЯ -->
+    <div id="screen-auth" class="screen active">
+      <div class="header">AirNet</div>
+      <div class="auth-content">
+        <h2>Вход</h2>
+        
+        <div class="input-group">
+          <label>Ваш ID (4 цифры):</label>
+          <div class="id-row">
+            <input type="number" id="auth-id-input" placeholder="Например, 7390" maxlength="4">
+            <button id="generate-id-btn" type="button" title="Подобрать свободный ID">🎲</button>
+          </div>
+          
+          <label style="margin-top: 10px;">Пароль:</label>
+          <input type="password" id="auth-password-input" placeholder="Придумайте пароль">
+          
+          <button id="login-btn" style="margin-top: 20px;">Войти</button>
+          <button id="register-btn" class="secondary-btn">Создать аккаунт</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ЭКРАН 1: ВКЛАДКА ЧАТЫ -->
-    <div id="screen-chats" class="screen active">
+    <div id="screen-chats" class="screen">
       <div class="header">Чаты</div>
       <div class="chat-list">
         <div class="chat-item" onclick="openChat()">
@@ -30,9 +52,7 @@
         <span>Общий чат</span>
         <span id="chat-title">0 сообщений</span>
       </div>
-      
       <div id="messages"></div>
-      
       <div id="reply-box" style="display: none;">
         <div class="reply-content">
           <span>Ответ на: <span id="reply-name"></span></span>
@@ -40,7 +60,6 @@
         </div>
         <button onclick="cancelReply()" class="cancel-reply">✖</button>
       </div>
-
       <div id="input-area">
         <input type="text" id="message-input" placeholder="Сообщение...">
         <button id="send-btn">➤</button>
@@ -53,12 +72,10 @@
       <div class="profile-content">
         <div class="profile-avatar">👤</div>
         <h2 id="profile-display-name">Загрузка...</h2>
-        
         <div class="profile-stats">
           <p>ID: <strong id="profile-id">....</strong></p>
           <p>Ранг: <strong>0</strong></p>
         </div>
-        
         <div class="input-group">
           <label>Изменить имя:</label>
           <input type="text" id="profile-name-input" placeholder="Введите имя">
@@ -68,26 +85,16 @@
     </div>
 
     <!-- НИЖНЯЯ ПАНЕЛЬ -->
-    <div id="bottom-nav">
+    <div id="bottom-nav" style="display: none;">
       <button class="nav-btn active" id="nav-chats" onclick="switchTab('chats')">
         <span class="icon">💬</span> Чаты
       </button>
       <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')">
         <span class="icon">👤</span> Профиль
       </button>
-    </div>
-  </div>
-
-  <!-- ОКНО НОВОГО ЧАТА -->
-  <div id="new-chat-modal">
-    <div class="modal-content">
-      <h3>Новый чат</h3>
-      <p>Введите ID друга (4 цифры)</p>
-      <input type="number" id="search-id-input" placeholder="Например: 7390">
-      <div class="modal-buttons">
-        <button onclick="closeModal()" class="btn-cancel">Отмена</button>
-        <button onclick="createNewChat()" class="btn-create">Создать</button>
-      </div>
+      <button class="nav-btn" id="nav-logout" onclick="logout()">
+        <span class="icon">🚪</span> Выйти
+      </button>
     </div>
   </div>
 
