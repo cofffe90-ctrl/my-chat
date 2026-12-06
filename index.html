@@ -25,7 +25,7 @@
     </div>
 
     <!-- ЭКРАН 2: ОКНО ЧАТА -->
-    <div id="screen-chat-room" class="screen slide-screen">
+    <div id="screen-chat-room" class="screen">
       <div class="header chat-header">
         <span>Общий чат</span>
         <span id="chat-title">0 сообщений</span>
@@ -33,7 +33,6 @@
       
       <div id="messages"></div>
       
-      <!-- Блок ответа -->
       <div id="reply-box" style="display: none;">
         <div class="reply-content">
           <span>Ответ на: <span id="reply-name"></span></span>
@@ -54,7 +53,11 @@
       <div class="profile-content">
         <div class="profile-avatar">👤</div>
         <h2 id="profile-display-name">Загрузка...</h2>
-        <p>Ваш ID: <strong id="profile-id">....</strong></p>
+        
+        <div class="profile-stats">
+          <p>ID: <strong id="profile-id">....</strong></p>
+          <p>Ранг: <strong>0</strong></p>
+        </div>
         
         <div class="input-group">
           <label>Изменить имя:</label>
