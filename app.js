@@ -17,18 +17,13 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
 
-  // ГЛАВНЫЙ ФИКС: Проверяем, есть ли наш профиль в базе. Если нет — создаем.
+  // Проверяем, есть ли профиль в базе. Если нет — создаем.
   const { data } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
   
   if (!data || data.length === 0) {
-    // Нас нет в базе (база чистилась) — создаем заново
     await db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]);
   } else {
-    // Мы есть в базе — синхронизируем имя
-    myProfile.name = data[0].username;
-    localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
-    document.getElementById('profile-display-name').innerText = myProfile.name;
-    document.getElementById('profile-name-input').value = myProfile.name;
+    await db.from('profiles').update({ username: myProfile.name }).eq('short_id', myProfile.id);
   }
 }
 
@@ -40,7 +35,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
-  // Обновляем имя в базе (если профиля нет — создаем)
+  // Обновляем или создаем в базе
   const { data } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
   if (data && data.length > 0) {
     await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
@@ -269,7 +264,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.onload = () => {
-  // initProfile теперь асинхронная, поэтому запускаем её и ждем завершения перед загрузкой сообщений
   initProfile().then(() => {
     loadMessages();
     subscribeToNewMessages();
