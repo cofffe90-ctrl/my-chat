@@ -119,7 +119,6 @@ async function loadProfile(userId, shortId) {
     await db.from('profiles').insert([{ id: userId, short_id: shortId, username: 'Аноним' }]);
   }
   
-  localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-id').innerText = myProfile.id;
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
@@ -141,18 +140,19 @@ async function checkSession() {
     
     if (profile) {
       myProfile = { id: profile.short_id, name: profile.username };
-      localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
       document.getElementById('profile-id').innerText = myProfile.id;
       document.getElementById('profile-display-name').innerText = myProfile.name;
       document.getElementById('profile-name-input').value = myProfile.name;
       
       enterApp();
     } else {
+      // Если сессия есть, а профиля нет — выходим
       await db.auth.signOut();
       showScreen('screen-login');
       document.getElementById('bottom-nav').style.display = 'none';
     }
   } else {
+    // Сессии нет
     showScreen('screen-login');
     document.getElementById('bottom-nav').style.display = 'none';
   }
@@ -282,7 +282,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   alert('Имя успешно изменено!');
 });
 
-// --- ЗАПУСК (БЕЗ ОЧИСТКИ ПАМЯТИ) ---
+// --- ЗАПУСК ---
 window.onload = () => {
   checkSession();
   sendBtn.addEventListener('click', sendMessage);
