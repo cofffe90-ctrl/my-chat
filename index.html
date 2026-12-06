@@ -25,9 +25,10 @@
     </div>
 
     <div id="screen-chat-room" class="screen">
+      <!-- Убрал кнопку назад, вернул как было. Слева - имя, справа - сообщения -->
       <div class="header chat-header">
-        <button onclick="goBackToChats()" style="background:none; border:none; color:white; font-size:1.5em; cursor:pointer; margin-right:10px;">←</button>
-        <span id="chat-title">0 сообщений</span>
+        <span id="chat-title-name">Общий чат</span>
+        <span id="chat-title-count">0 сообщений</span>
       </div>
       
       <div id="messages"></div>
