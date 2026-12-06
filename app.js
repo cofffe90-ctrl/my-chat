@@ -66,8 +66,13 @@ const modal = document.getElementById('new-chat-modal');
 document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
 
 function closeModal() {
-  modal.style.display = 'none';
-  document.getElementById('search-id-input').value = '';
+  // Плавно скрываем
+  modal.style.opacity = '0';
+  setTimeout(() => {
+    modal.style.display = 'none';
+    modal.style.opacity = '1'; // Возвращаем для следующего открытия
+    document.getElementById('search-id-input').value = '';
+  }, 200); // Ждем 200мс (время анимации)
 }
 
 async function createNewChat() {
