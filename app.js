@@ -17,24 +17,17 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
 
+  // ГЛАВНЫЙ ФИКС: Используем upsert (создать или обновить)
   try {
-    // Пытаемся найти профиль в базе
-    const { data, error } = await db.from('profiles').select('*').eq('short_id', myProfile.id);
+    const { error } = await db.from('profiles').upsert(
+      { short_id: myProfile.id, username: myProfile.name },
+      { onConflict: 'short_id' }
+    );
     
     if (error) {
-      console.error("Ошибка чтения:", error);
-    }
-
-    if (!data || data.length === 0) {
-      // Если нет — создаем
-      console.log("Создаю профиль в базе:", myProfile);
-      const { error: insertError } = await db.from('profiles').insert([
-        { short_id: myProfile.id, username: myProfile.name }
-      ]);
-      if (insertError) console.error("Ошибка создания:", insertError);
+      console.error("Ошибка при создании профиля в базе:", error);
     } else {
-      // Если есть — обновляем имя на всякий случай
-      await db.from('profiles').update({ username: myProfile.name }).eq('short_id', myProfile.id);
+      console.log("Профиль успешно создан или обновлен в базе!");
     }
   } catch (e) {
     console.error("Критическая ошибка:", e);
@@ -49,7 +42,11 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
-  await db.from('profiles').upsert([{ short_id: myProfile.id, username: newName }]);
+  // Обновляем имя (upsert сделает это безопасно)
+  await db.from('profiles').upsert(
+    { short_id: myProfile.id, username: newName },
+    { onConflict: 'short_id' }
+  );
   alert('Имя успешно изменено!');
 });
 
