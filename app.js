@@ -32,35 +32,29 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
 });
 
 
-// --- НАВИГАЦИЯ (С АНИМАЦИЕЙ УЕЗЖАНИЯ) ---
+// --- НАВИГАЦИЯ (ИСПРАВЛЕНА) ---
 function switchTab(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
+  const chatsScreen = document.getElementById('screen-chats');
+  const profileScreen = document.getElementById('screen-profile');
+
+  // Если мы сейчас в чате, и нажали на нижнюю панель
   if (chatRoom.classList.contains('active')) {
-    chatRoom.classList.remove('active');
-    setTimeout(() => {
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      if (tab === 'chats') {
-        document.getElementById('nav-chats').classList.add('active');
-      } else {
-        document.getElementById('nav-profile').classList.add('active');
-        document.getElementById('screen-chats').classList.remove('active');
-        document.getElementById('screen-profile').classList.add('active');
-      }
-    }, 300);
-    return;
+    chatRoom.classList.remove('active'); // Чат плавно уезжает вправо
   }
 
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  
+  // Переключение между главными вкладками
   if (tab === 'chats') {
-    document.getElementById('nav-chats').classList.add('active');
-    document.getElementById('screen-profile').classList.remove('active');
-    document.getElementById('screen-chats').classList.add('active');
-  } else {
-    document.getElementById('nav-profile').classList.add('active');
-    document.getElementById('screen-chats').classList.remove('active');
-    document.getElementById('screen-profile').classList.add('active');
+    profileScreen.classList.remove('active'); // Профиль уезжает
+    chatsScreen.classList.add('active'); // Чаты выезжают
+  } else if (tab === 'profile') {
+    chatsScreen.classList.remove('active'); // Чаты уезжают
+    profileScreen.classList.add('active'); // Профиль выезжает
   }
+
+  // Обновляем нижние кнопки
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
 }
 
 function openChat() {
@@ -133,12 +127,13 @@ async function loadMessages() {
 
 function addMessageToScreen(msg, isNew = false) {
   const msgElement = document.createElement('div');
-  msgElement.classList.add('message');
   
+  // ЖЕСТКАЯ ПРОВЕРКА НА СИСТЕМНОЕ СООБЩЕНИЕ
   if (msg.username === 'Система') {
-    msgElement.classList.add('system');
-    msgElement.innerText = msg.content;
+    msgElement.classList.add('message', 'system');
+    msgElement.innerText = msg.content; // Только текст, по центру
   } else {
+    msgElement.classList.add('message');
     if (msg.username === myProfile.name) {
       msgElement.classList.add('own');
     }
