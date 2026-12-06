@@ -4,14 +4,13 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // --- УПРАВЛЕНИЕ ПРОФИЛЕМ ---
-let myProfile = JSON.parse(localStorage.getItem('myProfile'));
+let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 
 function initProfile() {
   if (!myProfile) {
     const randomId = Math.floor(1000 + Math.random() * 9000).toString();
-    myProfile = { id: randomId, name: 'Аноним' }; // Базовый ник
-    localStorage.setItem('myProfile', JSON.stringify(myProfile));
-    
+    myProfile = { id: randomId, name: 'Аноним' };
+    localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
     db.from('profiles').insert([{ short_id: myProfile.id, username: myProfile.name }]).then();
   }
   
@@ -25,7 +24,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   if (!newName) return;
   
   myProfile.name = newName;
-  localStorage.setItem('myProfile', JSON.stringify(myProfile));
+  localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
   document.getElementById('profile-display-name').innerText = newName;
   
   await db.from('profiles').update({ username: newName }).eq('short_id', myProfile.id);
@@ -33,34 +32,49 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
 });
 
 
-// --- НАВИГАЦИЯ ---
+// --- НАВИГАЦИЯ (С АНИМАЦИЕЙ УЕЗЖАНИЯ) ---
 function switchTab(tab) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const chatRoom = document.getElementById('screen-chat-room');
+  if (chatRoom.classList.contains('active')) {
+    chatRoom.classList.remove('active');
+    setTimeout(() => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (tab === 'chats') {
+        document.getElementById('nav-chats').classList.add('active');
+      } else {
+        document.getElementById('nav-profile').classList.add('active');
+        document.getElementById('screen-chats').classList.remove('active');
+        document.getElementById('screen-profile').classList.add('active');
+      }
+    }, 300);
+    return;
+  }
+
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   
   if (tab === 'chats') {
-    document.getElementById('screen-chats').classList.add('active');
     document.getElementById('nav-chats').classList.add('active');
-    document.getElementById('screen-chat-room').classList.remove('active');
+    document.getElementById('screen-profile').classList.remove('active');
+    document.getElementById('screen-chats').classList.add('active');
   } else {
-    document.getElementById('screen-profile').classList.add('active');
     document.getElementById('nav-profile').classList.add('active');
+    document.getElementById('screen-chats').classList.remove('active');
+    document.getElementById('screen-profile').classList.add('active');
   }
 }
 
 function openChat() {
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
-  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+  setTimeout(() => {
+    document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+  }, 300);
 }
 
 
-// --- ВСПЛЫВАЮЩЕЕ ОКНО ---
+// --- МОДАЛЬНОЕ ОКНО ---
 const modal = document.getElementById('new-chat-modal');
-
-document.getElementById('new-chat-btn').addEventListener('click', () => {
-  modal.style.display = 'flex';
-});
+document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
 
 function closeModal() {
   modal.style.display = 'none';
@@ -69,13 +83,12 @@ function closeModal() {
 
 async function createNewChat() {
   const targetId = document.getElementById('search-id-input').value.trim();
-  
   if (targetId === myProfile.id) {
     alert('Это ваш собственный ID. Нельзя создать чат с самим собой.');
     return;
   }
 
-  const { data, error } = await db.from('profiles').select('*').eq('short_id', targetId);
+  const { data } = await db.from('profiles').select('*').eq('short_id', targetId);
   
   if (data && data.length > 0) {
     alert(`Профиль найден! Это: ${data[0].username}. (Личные чаты скоро появятся)`);
@@ -95,7 +108,6 @@ const chatTitle = document.getElementById('chat-title');
 let replyTo = null;
 let messageCount = 0;
 
-// Правильные окончания (1 сообщение, 2 сообщения, 5 сообщений)
 function getPlural(num, forms) {
   let n = Math.abs(num) % 100;
   let n1 = n % 10;
@@ -111,7 +123,7 @@ function updateTitle() {
 }
 
 async function loadMessages() {
-  const { data, error } = await db.from('messages').select('*').order('created_at', { ascending: true });
+  const { data } = await db.from('messages').select('*').order('created_at', { ascending: true });
   if (data) {
     messageCount = data.filter(m => m.username !== 'Система').length;
     updateTitle();
@@ -125,13 +137,14 @@ function addMessageToScreen(msg, isNew = false) {
   
   if (msg.username === 'Система') {
     msgElement.classList.add('system');
-    msgElement.innerHTML = `<div>${msg.content}</div>`;
+    msgElement.innerText = msg.content;
   } else {
     if (msg.username === myProfile.name) {
       msgElement.classList.add('own');
     }
     
     msgElement.addEventListener('touchstart', handleTouchStart, {passive: true});
+    msgElement.addEventListener('touchmove', handleTouchMove, {passive: true});
     msgElement.addEventListener('touchend', handleTouchEnd, {passive: true});
     msgElement.addEventListener('dblclick', () => setReply(msg));
 
@@ -171,10 +184,7 @@ async function sendMessage() {
     messageInput.value = '';
     messageCount++; 
     updateTitle();
-  } else {
-    alert('Ошибка: ' + error.message);
   }
-  
   sendBtn.disabled = false;
 }
 
@@ -186,22 +196,39 @@ function subscribeToNewMessages() {
   }).subscribe();
 }
 
-// --- СВАЙП И ОТВЕТ ---
+// --- АНИМАЦИЯ СВАЙПА ---
 let touchStartX = 0;
-let touchEndX = 0;
+let currentSwipeElement = null;
 
-function handleTouchStart(e) { touchStartX = e.changedTouches[0].screenX; }
+function handleTouchStart(e) {
+  touchStartX = e.changedTouches[0].screenX;
+  currentSwipeElement = e.target.closest('.message');
+  if (currentSwipeElement) currentSwipeElement.style.transition = 'none';
+}
+
+function handleTouchMove(e) {
+  if (!currentSwipeElement) return;
+  const currentX = e.changedTouches[0].screenX;
+  const deltaX = currentX - touchStartX;
+  
+  if (deltaX < 0 && deltaX > -80) {
+    currentSwipeElement.style.transform = `translateX(${deltaX}px)`;
+  }
+}
 
 function handleTouchEnd(e) {
-  touchEndX = e.changedTouches[0].screenX;
-  if (touchStartX - touchEndX > 50) {
-    const msgElement = e.target.closest('.message');
-    if (msgElement) {
-      const sender = msgElement.querySelector('.sender').innerText;
-      const content = msgElement.innerText.replace(sender, '').trim();
-      setReply({ username: sender, content: content });
-    }
+  if (!currentSwipeElement) return;
+  const deltaX = e.changedTouches[0].screenX - touchStartX;
+  
+  currentSwipeElement.style.transition = 'transform 0.2s ease';
+  currentSwipeElement.style.transform = 'translateX(0)';
+
+  if (deltaX < -50) {
+    const sender = currentSwipeElement.querySelector('.sender').innerText;
+    const content = currentSwipeElement.innerText.replace(sender, '').trim();
+    setReply({ username: sender, content: content });
   }
+  currentSwipeElement = null;
 }
 
 function setReply(msg) {
@@ -222,8 +249,10 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) document.title = "AirNet";
 });
 
-initProfile();
-loadMessages();
-subscribeToNewMessages();
-sendBtn.addEventListener('click', sendMessage);
-messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+window.onload = () => {
+  initProfile();
+  loadMessages();
+  subscribeToNewMessages();
+  sendBtn.addEventListener('click', sendMessage);
+  messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+};
