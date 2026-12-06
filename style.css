@@ -55,7 +55,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   padding: 5px; text-align: center; box-shadow: none; width: 100%; font-style: italic;
 }
 
-/* Блок ответа */
+/* Блок ответа (ПЛАШКА НАД ПОЛЕМ ВВОДА) */
 #reply-box {
   display: flex; justify-content: space-between; align-items: center; background: #f0f2f5;
   padding: 10px 15px; border-left: 4px solid #007bff; margin: 0 10px; border-radius: 8px;
@@ -105,3 +105,37 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .modal-buttons button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
 .btn-cancel { background: #e4e6eb; color: #333; }
 .btn-create { background: #007bff; color: white; }
+
+/* ========================================= */
+/* НОВЫЕ СТИЛИ ДЛЯ КРАСОТЫ И АНИМАЦИИ        */
+/* ========================================= */
+
+/* Плавное появление сообщения */
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.message {
+  animation: popIn 0.2s ease-out forwards;
+}
+
+/* Красивая палочка и фон для ответа (для ЧУЖИХ сообщений) */
+.message .reply-quote {
+  font-size: 0.85em;
+  border-left: 3px solid #007bff; /* Синяя палочка */
+  background: #e8f0fe; /* Светло-синий фон */
+  color: #555; /* Темно-серый текст */
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Красивая палочка и фон для ответа (для ТВОИХ сообщений) */
+.message.own .reply-quote {
+  border-left: 3px solid #ffffff; /* Белая палочка */
+  background: rgba(255, 255, 255, 0.2); /* Полупрозрачный белый фон */
+  color: #ffffff; /* Белый текст */
+}
