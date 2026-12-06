@@ -3,7 +3,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
-let currentChatId = 'global'; // 'global' или ID личного чата
+let currentChatId = 'global';
 
 // --- ПРОФИЛЬ ---
 async function initProfile() {
@@ -15,7 +15,6 @@ async function initProfile() {
   document.getElementById('profile-id').innerText = myProfile.id;
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
-
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name }, { onConflict: 'short_id' });
 }
 
@@ -44,7 +43,7 @@ function switchTab(tab) {
 function goBackToChats() {
   document.getElementById('screen-chat-room').classList.remove('active');
   document.getElementById('screen-chats').classList.add('active');
-  loadChatList(); // Обновляем список при выходе
+  loadChatList();
 }
 
 async function openGlobalChat() {
@@ -66,7 +65,7 @@ async function openPersonalChat(chatId, partnerName) {
 // --- СПИСОК ЧАТОВ ---
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
-  // Оставляем только "Общий чат", остальные удаляем
+  // Общий чат возвращаем к исходному виду (как в твоем старом дизайне)
   container.innerHTML = `
     <div class="chat-item" onclick="openGlobalChat()">
       <div class="chat-avatar">💬</div>
@@ -107,33 +106,21 @@ function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false;
   const content = el.querySelector('.chat-content');
   
-  el.addEventListener('touchstart', (e) => {
-    startX = e.touches[0].clientX;
-    isDragging = true;
-    content.style.transition = 'none';
-  }, { passive: true });
-
+  el.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; isDragging = true; content.style.transition = 'none'; }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
     if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -100)}px)`;
   }, { passive: true });
-
   el.addEventListener('touchend', () => {
     isDragging = false;
     content.style.transition = 'transform 0.2s ease';
     const deltaX = currentX - startX;
-    
     if (deltaX < -60) {
       content.style.transform = 'translateX(-100%)';
-      setTimeout(async () => {
-        await db.from('chats').delete().eq('id', chatId);
-        el.remove();
-      }, 200);
-    } else {
-      content.style.transform = 'translateX(0)';
-    }
+      setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
+    } else { content.style.transform = 'translateX(0)'; }
     startX = 0; currentX = 0;
   });
 }
@@ -141,50 +128,42 @@ function setupSwipeToDelete(el, chatId, container) {
 // --- МОДАЛЬНОЕ ОКНО ---
 const modal = document.getElementById('new-chat-modal');
 document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
-
 function closeModal() {
   modal.style.opacity = '0';
-  setTimeout(() => {
-    modal.style.display = 'none';
-    modal.style.opacity = '1';
-    document.getElementById('search-id-input').value = '';
-  }, 200);
+  setTimeout(() => { modal.style.display = 'none'; modal.style.opacity = '1'; document.getElementById('search-id-input').value = ''; }, 200);
 }
 
 async function createNewChat() {
   const targetId = document.getElementById('search-id-input').value.trim();
-  if (targetId === myProfile.id) {
-    alert('Это ваш собственный ID.');
+  if (targetId === myProfile.id) { alert('Это ваш собственный ID.'); return; }
+
+  const { data: profile, error: profileError } = await db.from('profiles').select('*').eq('short_id', targetId).single();
+  
+  if (profileError || !profile) {
+    alert('Профиль с таким ID не найден.');
     return;
   }
 
-  const { data: profile } = await db.from('profiles').select('*').eq('short_id', targetId).single();
-  
-  if (profile) {
-    const { data: existing } = await db.from('chats').select('*')
-      .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).single();
+  const { data: existing } = await db.from('chats').select('*')
+    .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
 
-    let chatId;
-    if (existing) {
-      chatId = existing.id;
-    } else {
-      const { data: newChat, error } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
-      if (error) { alert('Ошибка создания чата'); return; }
-      chatId = newChat.id;
-
-      await db.from('messages').insert([{ 
-        username: 'Система', 
-        content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, 
-        chat_id: chatId 
-      }]);
-    }
-
-    alert(`Профиль найден! Чат с ${profile.username} создан.`);
-    closeModal();
-    loadChatList(); 
+  let chatId;
+  if (existing) {
+    chatId = existing.id;
   } else {
-    alert('Профиль с таким ID не найден.');
+    const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
+    if (chatError) { 
+      console.error('Ошибка чата:', chatError);
+      alert('Ошибка создания чата: ' + chatError.message); 
+      return; 
+    }
+    chatId = newChat.id;
+    await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: chatId }]);
   }
+
+  alert(`Профиль найден! Чат с ${profile.username} создан.`);
+  closeModal();
+  loadChatList(); 
 }
 
 // --- СООБЩЕНИЯ ---
@@ -201,12 +180,9 @@ function updateTitle() { chatTitle.innerText = `${messageCount} ${getPlural(mess
 async function loadMessages() {
   messagesDiv.innerHTML = '';
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
-  
-  if (currentChatId === 'global') {
-    query = query.is('chat_id', null); 
-  } else {
-    query = query.eq('chat_id', currentChatId);
-  }
+  // ВЕРНУЛ СТАРЫЙ ЗАПРОС ДЛЯ ОБЩЕГО ЧАТА (все сообщения без chat_id)
+  if (currentChatId === 'global') query = query.is('chat_id', null); 
+  else query = query.eq('chat_id', currentChatId);
 
   const { data } = await query;
   if (data) {
@@ -263,7 +239,7 @@ function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const isCurrent = (currentChatId === 'global' && payload.new.chat_id === null) || (payload.new.chat_id == currentChatId);
     if (isCurrent && payload.new.username !== myProfile.name) addMessageToScreen(payload.new, true);
-    if (payload.new.chat_id) loadChatList(); // Обновляем список, если пришло в другой чат
+    if (payload.new.chat_id) loadChatList();
   }).subscribe();
 }
 
