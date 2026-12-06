@@ -23,12 +23,17 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .chat-header span:last-child { font-size: 0.85em; font-weight: normal; opacity: 0.9; }
 
 /* Список чатов */
-.chat-list { flex: 1; overflow-y: auto; }
-.chat-item { display: flex; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; align-items: center; }
+.chat-list { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+.chat-item { display: flex; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; align-items: center; position: relative; overflow: hidden; }
 .chat-item:hover { background: #f9f9f9; }
-.chat-avatar { width: 50px; height: 50px; background: #e4e6eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 15px; }
+.chat-avatar { width: 50px; height: 50px; background: #e4e6eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 15px; flex-shrink: 0; }
 .chat-name { font-weight: bold; color: #333; }
 .chat-preview { color: #888; font-size: 0.9em; margin-top: 5px; }
+
+/* Обертка для свайпа */
+.chat-item { padding: 0; }
+.chat-content { display: flex; padding: 15px; background: white; position: relative; z-index: 2; transition: transform 0.2s ease; align-items: center; width: 100%; }
+.swipe-delete-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #ff3b30; color: white; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; font-weight: bold; z-index: 1; }
 
 /* Кнопка НОВЫЙ ЧАТ */
 #new-chat-btn {
@@ -49,7 +54,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .message .sender { font-size: 0.75em; color: #888; margin-bottom: 3px; font-weight: bold; }
 .message.own .sender { color: #cce5ff; }
 
-/* СИСТЕМНЫЕ СООБЩЕНИЯ (Строго по центру, без пузыря и ника) */
+/* СИСТЕМНЫЕ СООБЩЕНИЯ */
 .message.system {
   align-self: center; background: transparent; color: #999; font-size: 0.85em;
   padding: 5px; text-align: center; box-shadow: none; width: 100%; font-style: italic;
@@ -71,11 +76,9 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 /* Профиль */
 .profile-content { padding: 30px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding-bottom: 100px; }
 .profile-avatar { width: 80px; height: 80px; background: #e4e6eb; border-radius: 50%; font-size: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 15px; }
-
 .profile-stats { background: #f8f9fa; padding: 15px 30px; border-radius: 12px; margin: 10px 0 20px 0; display: flex; flex-direction: column; gap: 8px; }
 .profile-stats p { font-size: 1.1em; color: #333; }
 .profile-stats strong { font-family: monospace; font-size: 1.1em; background: #e4e6eb; padding: 2px 8px; border-radius: 5px; }
-
 .input-group { margin-top: 10px; width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .input-group input { padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
 .input-group button { padding: 12px; background: #007bff; color: white; border: none; border-radius: 8px; cursor: pointer; }
@@ -85,10 +88,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   position: absolute; bottom: 0; left: 0; width: 100%; height: 60px; background: white;
   display: flex; border-top: 1px solid #ddd; z-index: 100;
 }
-.nav-btn {
-  flex: 1; background: none; border: none; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; color: #888; font-size: 0.75em; cursor: pointer;
-}
+.nav-btn { flex: 1; background: none; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888; font-size: 0.75em; cursor: pointer; }
 .nav-btn .icon { font-size: 1.5em; margin-bottom: 2px; }
 .nav-btn.active { color: #007bff; font-weight: bold; }
 
@@ -111,7 +111,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 /* НОВЫЕ СТИЛИ ДЛЯ КРАСОТЫ И АНИМАЦИИ        */
 /* ========================================= */
 
-/* Плавное появление сообщения (БЕЗ КОНФЛИКТА СО СВАЙПОМ) */
+/* Плавное появление сообщения */
 @keyframes popIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -146,16 +146,13 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
 @keyframes scaleIn {
   from { transform: scale(0.85); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
-
 #new-chat-modal {
   animation: fadeIn 0.2s ease-out;
 }
-
 .modal-content {
   animation: scaleIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
