@@ -4,6 +4,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
+let lastMessageId = 0; // Для отслеживания новых сообщений
 
 // --- ПРОФИЛЬ ---
 async function initProfile() {
@@ -95,18 +96,17 @@ async function loadChatList() {
   }
 }
 
-// --- СВАЙП ДЛЯ УДАЛЕНИЯ (СТРОГО ПО ДВИЖЕНИЮ) ---
+// --- СВАЙП ДЛЯ УДАЛЕНИЯ ---
 function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false, hasMoved = false;
   const content = el.querySelector('.chat-content');
   
   el.addEventListener('touchstart', (e) => {
-    // Начинаем только если нажали на правый край (последние 30% экрана)
     if (e.touches[0].clientX < window.innerWidth * 0.7) return;
     startX = e.touches[0].clientX;
     currentX = startX;
     isDragging = true;
-    hasMoved = false; // Сбрасываем флаг движения
+    hasMoved = false;
     content.style.transition = 'none';
   }, { passive: true });
 
@@ -114,37 +114,22 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
     const deltaX = currentX - startX;
-    
-    // Если сдвинули хотя бы на 5 пикселей — считаем, что это свайп, а не клик
     if (Math.abs(deltaX) > 5) hasMoved = true;
-
-    if (deltaX < 0) {
-      content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
-    }
+    if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
   }, { passive: true });
 
   el.addEventListener('touchend', () => {
     if (!isDragging) return;
     isDragging = false;
     content.style.transition = 'transform 0.2s ease';
-    
     const deltaX = currentX - startX;
 
-    // Если движения не было (это был клик), просто возвращаем на место и ничего не удаляем
-    if (!hasMoved) {
-      content.style.transform = 'translateX(0)';
-      return;
-    }
+    if (!hasMoved) { content.style.transform = 'translateX(0)'; return; }
 
-    // Если провели больше половины экрана — удаляем
     if (deltaX < -window.innerWidth * 0.5) {
       content.style.transform = 'translateX(-100%)';
-      setTimeout(async () => { 
-        await db.from('chats').delete().eq('id', chatId); 
-        el.remove(); 
-      }, 200);
+      setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
     } else {
-      // Иначе возвращаем на место
       content.style.transform = 'translateX(0)';
     }
     startX = 0; currentX = 0; hasMoved = false;
@@ -169,21 +154,12 @@ async function createNewChat() {
   const { data: existing } = await db.from('chats').select('*')
     .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
 
-  if (existing) {
-    alert(`Чат с ${profile.username} уже существует.`);
-    closeModal();
-    return;
-  }
+  if (existing) { alert(`Чат с ${profile.username} уже существует.`); closeModal(); return; }
 
   const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
   if (chatError) { alert('Ошибка создания чата: ' + chatError.message); return; }
   
-  await db.from('messages').insert([{ 
-    username: 'Система', 
-    content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, 
-    chat_id: newChat.id 
-  }]);
-
+  await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
   loadChatList(); 
@@ -203,24 +179,30 @@ function updateTitle() { chatTitleCount.innerText = `${messageCount} ${getPlural
 
 async function loadMessages() {
   messagesDiv.innerHTML = '';
+  lastMessageId = 0; // Сбрасываем при входе в чат
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
   
-  if (currentChatId === 'global') {
-    query = query.is('chat_id', null); 
-  } else {
-    query = query.eq('chat_id', currentChatId);
-  }
+  if (currentChatId === 'global') query = query.is('chat_id', null); 
+  else query = query.eq('chat_id', currentChatId);
 
   const { data } = await query;
   if (data) {
     messageCount = data.filter(m => m.username !== 'Система').length;
     updateTitle();
-    data.forEach(msg => addMessageToScreen(msg));
+    data.forEach(msg => {
+      addMessageToScreen(msg);
+      if (msg.id > lastMessageId) lastMessageId = msg.id; // Запоминаем последний ID
+    });
   }
 }
 
 function addMessageToScreen(msg, isNew = false) {
+  // Проверяем, нет ли уже такого сообщения на экране (чтобы не было дублей)
+  if (document.querySelector(`[data-msg-id="${msg.id}"]`)) return;
+
   const msgElement = document.createElement('div');
+  msgElement.dataset.msgId = msg.id;
+  
   if (msg.username === 'Система') {
     msgElement.classList.add('message', 'system');
     msgElement.innerText = msg.content; 
@@ -252,24 +234,51 @@ async function sendMessage() {
   };
   if (replyTo) { msgData.reply_text = `${replyTo.username}: ${replyTo.content.substring(0, 20)}...`; cancelReply(); }
   sendBtn.disabled = true;
-  const { error } = await db.from('messages').insert([msgData]);
-  if (!error) { 
+  const { error, data } = await db.from('messages').insert([msgData]).select().single();
+  if (!error && data) { 
     messageInput.value = ''; 
     messageCount++; 
     updateTitle(); 
-    addMessageToScreen({ username: myProfile.name, content: content, reply_text: msgData.reply_text }); 
+    addMessageToScreen(data); 
+    if (data.id > lastMessageId) lastMessageId = data.id; // Обновляем ID
   } else {
-    alert("Ошибка отправки: " + error.message);
+    alert("Ошибка отправки: " + (error ? error.message : "Неизвестно"));
   }
   sendBtn.disabled = false;
 }
 
+// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ (Realtime) ---
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-    const isCurrent = (currentChatId === 'global' && (payload.new.chat_id === null || payload.new.chat_id === '')) || (payload.new.chat_id == currentChatId);
-    if (isCurrent && payload.new.username !== myProfile.name) addMessageToScreen(payload.new, true);
-    if (payload.new.chat_id) loadChatList(); 
+    const newMsg = payload.new;
+    // Проверяем, что сообщение относится к текущему чату
+    const isCurrent = (currentChatId === 'global' && (newMsg.chat_id === null || newMsg.chat_id === '')) || (newMsg.chat_id == currentChatId);
+    
+    if (isCurrent) {
+      addMessageToScreen(newMsg);
+      if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
+    }
+    if (newMsg.chat_id) loadChatList(); // Обновляем список, если пришло в другой чат
   }).subscribe();
+}
+
+// --- ПОДСТРАХОВКА: Проверка новых сообщений каждые 2 секунды ---
+function startPolling() {
+  setInterval(async () => {
+    if (document.getElementById('screen-chat-room').classList.contains('active')) {
+      let query = db.from('messages').select('*').gt('id', lastMessageId).order('created_at', { ascending: true });
+      if (currentChatId === 'global') query = query.is('chat_id', null);
+      else query = query.eq('chat_id', currentChatId);
+
+      const { data } = await query;
+      if (data && data.length > 0) {
+        data.forEach(msg => {
+          addMessageToScreen(msg);
+          if (msg.id > lastMessageId) lastMessageId = msg.id;
+        });
+      }
+    }
+  }, 2000); // Каждые 2 секунды
 }
 
 // --- СВАЙП ДЛЯ ОТВЕТА ---
@@ -299,6 +308,8 @@ window.onload = () => {
     loadChatList();
     document.getElementById('screen-chats').classList.add('active');
     document.getElementById('bottom-nav').style.display = 'flex';
+    subscribeToNewMessages();
+    startPolling(); // Запускаем проверку каждые 2 секунды
   });
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
