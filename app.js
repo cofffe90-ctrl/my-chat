@@ -7,10 +7,13 @@ let myProfile = null;
 // --- НАВИГАЦИЯ МЕЖДУ ВХОДОМ И РЕГИСТРАЦИЕЙ ---
 function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(screenId).classList.add('active');
-  // Очищаем ошибки при переходе
-  document.getElementById('login-error').innerText = '';
-  document.getElementById('register-error').innerText = '';
+  const target = document.getElementById(screenId);
+  if (target) target.classList.add('active');
+  
+  const loginErr = document.getElementById('login-error');
+  const regErr = document.getElementById('register-error');
+  if (loginErr) loginErr.innerText = '';
+  if (regErr) regErr.innerText = '';
 }
 
 document.getElementById('go-to-register-btn').addEventListener('click', () => {
@@ -82,7 +85,7 @@ document.getElementById('register-btn').addEventListener('click', async () => {
   const { data: authData, error: authError } = await db.auth.signUp({ email: fakeEmail, password: password });
 
   if (authError) {
-    if (authError.message.includes('already registered')) {
+    if (authError.message.includes('already registered') || authError.message.includes('User already registered')) {
       errorDiv.innerText = 'Этот ID уже занят. Нажмите «Подобрать свободный ID».';
     } else {
       errorDiv.innerText = 'Ошибка: ' + authError.message;
@@ -130,20 +133,14 @@ function enterApp() {
   subscribeToNewMessages();
 }
 
-async function logout() {
-  await db.auth.signOut();
-  myProfile = null;
-  localStorage.removeItem('airnet_profile_v1');
-  showScreen('screen-login');
-  document.getElementById('bottom-nav').style.display = 'none';
-}
-
 async function checkSession() {
   const { data: { session } } = await db.auth.getSession();
   
   if (session) {
     const { data: profile } = await db.from('profiles').select('*').eq('id', session.user.id).single();
+    
     if (profile) {
+      // Всё хорошо, профиль найден
       myProfile = { id: profile.short_id, name: profile.username };
       localStorage.setItem('airnet_profile_v1', JSON.stringify(myProfile));
       document.getElementById('profile-id').innerText = myProfile.id;
@@ -151,8 +148,14 @@ async function checkSession() {
       document.getElementById('profile-name-input').value = myProfile.name;
       
       enterApp();
+    } else {
+      // СЕССИЯ ЕСТЬ, А ПРОФИЛЯ НЕТ (базу очистили). РАЗЛОГИНИВАЕМ!
+      await db.auth.signOut();
+      showScreen('screen-login');
+      document.getElementById('bottom-nav').style.display = 'none';
     }
   } else {
+    // Сессии нет
     showScreen('screen-login');
     document.getElementById('bottom-nav').style.display = 'none';
   }
@@ -282,8 +285,11 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   alert('Имя успешно изменено!');
 });
 
+// --- ЗАПУСК ---
 window.onload = () => {
-  localStorage.clear(); // СБРОС
+  // ПРИНУДИТЕЛЬНО ОЧИЩАЕМ ПАМЯТЬ БРАУЗЕРА ОТ СТАРЫХ ТЕСТОВ
+  localStorage.clear(); 
+  
   checkSession();
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
