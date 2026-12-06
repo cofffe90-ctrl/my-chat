@@ -4,7 +4,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
-let lastMessageId = 0; // Для отслеживания новых сообщений
+let lastMessageId = 0;
 
 // --- ПРОФИЛЬ ---
 async function initProfile() {
@@ -60,6 +60,7 @@ async function openPersonalChat(chatId, partnerName) {
 // --- СПИСОК ЧАТОВ ---
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
+  // Очищаем контейнер перед загрузкой (можно с анимацией)
   container.innerHTML = `
     <div class="chat-item" onclick="openGlobalChat()">
       <div class="chat-avatar">💬</div>
@@ -80,6 +81,8 @@ async function loadChatList() {
 
       const chatEl = document.createElement('div');
       chatEl.className = 'chat-item swipeable';
+      // Добавляем data-id, чтобы потом находить элемент
+      chatEl.dataset.chatId = chat.id; 
       chatEl.innerHTML = `
         <div class="swipe-delete-bg">Удалить</div>
         <div class="chat-content" onclick="openPersonalChat(${chat.id}, '${partnerName}')">
@@ -127,8 +130,18 @@ function setupSwipeToDelete(el, chatId, container) {
     if (!hasMoved) { content.style.transform = 'translateX(0)'; return; }
 
     if (deltaX < -window.innerWidth * 0.5) {
+      // Вместо мгновенного удаления, запускаем анимацию
       content.style.transform = 'translateX(-100%)';
-      setTimeout(async () => { await db.from('chats').delete().eq('id', chatId); el.remove(); }, 200);
+      
+      // Ждем завершения свайпа и запускаем плавное удаление
+      setTimeout(async () => {
+        el.classList.add('removing'); // Добавляем класс анимации
+        // Ждем завершения анимации (300мс), потом удаляем из базы и DOM
+        setTimeout(async () => {
+          await db.from('chats').delete().eq('id', chatId);
+          el.remove(); 
+        }, 300);
+      }, 200);
     } else {
       content.style.transform = 'translateX(0)';
     }
@@ -162,7 +175,24 @@ async function createNewChat() {
   await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
-  loadChatList(); 
+  
+  // Плавно добавляем новый чат в список (без перезагрузки всего списка)
+  const container = document.getElementById('chat-list-container');
+  const newChatEl = document.createElement('div');
+  newChatEl.className = 'chat-item swipeable';
+  newChatEl.dataset.chatId = newChat.id;
+  newChatEl.innerHTML = `
+    <div class="swipe-delete-bg">Удалить</div>
+    <div class="chat-content" onclick="openPersonalChat(${newChat.id}, '${profile.username}')">
+      <div class="chat-avatar">👤</div>
+      <div class="chat-info">
+        <div class="chat-name">${profile.username}</div>
+        <div class="chat-preview">ID: ${targetId}</div>
+      </div>
+    </div>
+  `;
+  setupSwipeToDelete(newChatEl, newChat.id, container);
+  container.appendChild(newChatEl);
 }
 
 // --- СООБЩЕНИЯ ---
@@ -179,7 +209,7 @@ function updateTitle() { chatTitleCount.innerText = `${messageCount} ${getPlural
 
 async function loadMessages() {
   messagesDiv.innerHTML = '';
-  lastMessageId = 0; // Сбрасываем при входе в чат
+  lastMessageId = 0;
   let query = db.from('messages').select('*').order('created_at', { ascending: true });
   
   if (currentChatId === 'global') query = query.is('chat_id', null); 
@@ -191,13 +221,12 @@ async function loadMessages() {
     updateTitle();
     data.forEach(msg => {
       addMessageToScreen(msg);
-      if (msg.id > lastMessageId) lastMessageId = msg.id; // Запоминаем последний ID
+      if (msg.id > lastMessageId) lastMessageId = msg.id;
     });
   }
 }
 
 function addMessageToScreen(msg, isNew = false) {
-  // Проверяем, нет ли уже такого сообщения на экране (чтобы не было дублей)
   if (document.querySelector(`[data-msg-id="${msg.id}"]`)) return;
 
   const msgElement = document.createElement('div');
@@ -227,11 +256,7 @@ function addMessageToScreen(msg, isNew = false) {
 async function sendMessage() {
   const content = messageInput.value.trim();
   if (!content) return;
-  let msgData = { 
-    username: myProfile.name, 
-    content: content,
-    chat_id: currentChatId === 'global' ? null : currentChatId 
-  };
+  let msgData = { username: myProfile.name, content: content, chat_id: currentChatId === 'global' ? null : currentChatId };
   if (replyTo) { msgData.reply_text = `${replyTo.username}: ${replyTo.content.substring(0, 20)}...`; cancelReply(); }
   sendBtn.disabled = true;
   const { error, data } = await db.from('messages').insert([msgData]).select().single();
@@ -240,36 +265,31 @@ async function sendMessage() {
     messageCount++; 
     updateTitle(); 
     addMessageToScreen(data); 
-    if (data.id > lastMessageId) lastMessageId = data.id; // Обновляем ID
+    if (data.id > lastMessageId) lastMessageId = data.id;
   } else {
     alert("Ошибка отправки: " + (error ? error.message : "Неизвестно"));
   }
   sendBtn.disabled = false;
 }
 
-// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ (Realtime) ---
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
-    // Проверяем, что сообщение относится к текущему чату
     const isCurrent = (currentChatId === 'global' && (newMsg.chat_id === null || newMsg.chat_id === '')) || (newMsg.chat_id == currentChatId);
-    
     if (isCurrent) {
       addMessageToScreen(newMsg);
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
     }
-    if (newMsg.chat_id) loadChatList(); // Обновляем список, если пришло в другой чат
+    if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 }
 
-// --- ПОДСТРАХОВКА: Проверка новых сообщений каждые 2 секунды ---
 function startPolling() {
   setInterval(async () => {
     if (document.getElementById('screen-chat-room').classList.contains('active')) {
       let query = db.from('messages').select('*').gt('id', lastMessageId).order('created_at', { ascending: true });
       if (currentChatId === 'global') query = query.is('chat_id', null);
       else query = query.eq('chat_id', currentChatId);
-
       const { data } = await query;
       if (data && data.length > 0) {
         data.forEach(msg => {
@@ -278,7 +298,7 @@ function startPolling() {
         });
       }
     }
-  }, 2000); // Каждые 2 секунды
+  }, 2000);
 }
 
 // --- СВАЙП ДЛЯ ОТВЕТА ---
@@ -309,7 +329,7 @@ window.onload = () => {
     document.getElementById('screen-chats').classList.add('active');
     document.getElementById('bottom-nav').style.display = 'flex';
     subscribeToNewMessages();
-    startPolling(); // Запускаем проверку каждые 2 секунды
+    startPolling();
   });
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
