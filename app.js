@@ -4,13 +4,53 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let myProfile = null;
 
-// --- АВТОРИЗАЦИЯ ---
+// --- НАВИГАЦИЯ МЕЖДУ ВХОДОМ И РЕГИСТРАЦИЕЙ ---
+function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  // Очищаем ошибки при переходе
+  document.getElementById('login-error').innerText = '';
+  document.getElementById('register-error').innerText = '';
+}
+
+document.getElementById('go-to-register-btn').addEventListener('click', () => {
+  showScreen('screen-register');
+});
+
+document.getElementById('go-to-login-btn').addEventListener('click', () => {
+  showScreen('screen-login');
+});
+
+// --- ВХОД ---
+document.getElementById('login-btn').addEventListener('click', async () => {
+  const id = document.getElementById('login-id-input').value.trim();
+  const password = document.getElementById('login-password-input').value.trim();
+  const errorDiv = document.getElementById('login-error');
+  errorDiv.innerText = '';
+
+  if (id.length !== 4 || !password) {
+    errorDiv.innerText = 'Заполните ID (4 цифры) и пароль.';
+    return;
+  }
+
+  const fakeEmail = `${id}@airnet.local`;
+  const { data, error } = await db.auth.signInWithPassword({ email: fakeEmail, password: password });
+
+  if (error) {
+    errorDiv.innerText = 'Неверный ID или пароль.';
+  } else {
+    await loadProfile(data.user.id, id);
+    enterApp();
+  }
+});
+
+// --- РЕГИСТРАЦИЯ ---
 document.getElementById('generate-id-btn').addEventListener('click', async () => {
   const btn = document.getElementById('generate-id-btn');
-  const input = document.getElementById('auth-id-input');
+  const input = document.getElementById('register-id-input');
   
   btn.disabled = true;
-  btn.innerText = 'Ищем свободный ID...';
+  btn.innerText = 'Ищем...';
 
   let isFree = false;
   let randomId = '';
@@ -24,38 +64,29 @@ document.getElementById('generate-id-btn').addEventListener('click', async () =>
   input.value = randomId;
   btn.disabled = false;
   btn.innerText = 'Подобрать свободный ID';
+  document.getElementById('register-error').innerText = '';
 });
 
-// Вход
-document.getElementById('login-btn').addEventListener('click', async () => {
-  const id = document.getElementById('auth-id-input').value.trim();
-  const password = document.getElementById('auth-password-input').value.trim();
-  
-  if (id.length !== 4 || !password) return alert('ID должен быть из 4 цифр, пароль не пустой.');
-
-  const fakeEmail = `${id}@airnet.local`;
-  const { data, error } = await db.auth.signInWithPassword({ email: fakeEmail, password: password });
-
-  if (error) {
-    alert('Неверный ID или пароль. Или аккаунт не создан.');
-  } else {
-    await loadProfile(data.user.id, id);
-    enterApp();
-  }
-});
-
-// Регистрация
 document.getElementById('register-btn').addEventListener('click', async () => {
-  const id = document.getElementById('auth-id-input').value.trim();
-  const password = document.getElementById('auth-password-input').value.trim();
-  
-  if (id.length !== 4 || !password) return alert('ID должен быть из 4 цифр, пароль не пустой.');
+  const id = document.getElementById('register-id-input').value.trim();
+  const password = document.getElementById('register-password-input').value.trim();
+  const errorDiv = document.getElementById('register-error');
+  errorDiv.innerText = '';
+
+  if (id.length !== 4 || !password) {
+    errorDiv.innerText = 'Придумайте ID (4 цифры) и пароль.';
+    return;
+  }
 
   const fakeEmail = `${id}@airnet.local`;
   const { data: authData, error: authError } = await db.auth.signUp({ email: fakeEmail, password: password });
 
   if (authError) {
-    alert('Ошибка: ' + authError.message);
+    if (authError.message.includes('already registered')) {
+      errorDiv.innerText = 'Этот ID уже занят. Нажмите «Подобрать свободный ID».';
+    } else {
+      errorDiv.innerText = 'Ошибка: ' + authError.message;
+    }
     return;
   }
 
@@ -66,14 +97,15 @@ document.getElementById('register-btn').addEventListener('click', async () => {
       username: 'Аноним',
     }]);
     
-    alert('Аккаунт создан!');
+    alert('Аккаунт создан! Добро пожаловать.');
     await loadProfile(authData.user.id, id);
     enterApp();
   } else {
-    alert('Ошибка: Проверьте, выключено ли "Confirm email" в настройках Supabase!');
+    errorDiv.innerText = 'Ошибка: Проверьте настройки Supabase (Confirm email).';
   }
 });
 
+// --- ОБЩАЯ ЛОГИКА ПРОФИЛЯ ---
 async function loadProfile(userId, shortId) {
   const { data: profile } = await db.from('profiles').select('*').eq('id', userId).single();
   
@@ -91,9 +123,8 @@ async function loadProfile(userId, shortId) {
 }
 
 function enterApp() {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-chats').classList.add('active');
-  document.getElementById('bottom-nav').style.display = 'flex'; // Показываем панель
+  showScreen('screen-chats');
+  document.getElementById('bottom-nav').style.display = 'flex';
   
   loadMessages();
   subscribeToNewMessages();
@@ -103,8 +134,7 @@ async function logout() {
   await db.auth.signOut();
   myProfile = null;
   localStorage.removeItem('airnet_profile_v1');
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-auth').classList.add('active');
+  showScreen('screen-login');
   document.getElementById('bottom-nav').style.display = 'none';
 }
 
@@ -123,9 +153,8 @@ async function checkSession() {
       enterApp();
     }
   } else {
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById('screen-auth').classList.add('active');
-    document.getElementById('bottom-nav').style.display = 'none'; // Прячем панель
+    showScreen('screen-login');
+    document.getElementById('bottom-nav').style.display = 'none';
   }
 }
 
@@ -254,7 +283,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
 });
 
 window.onload = () => {
-  localStorage.clear(); // СБРОС СТАРЫХ ДАННЫХ
+  localStorage.clear(); // СБРОС
   checkSession();
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
