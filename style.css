@@ -46,6 +46,18 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .message .sender { font-size: 0.75em; color: #888; margin-bottom: 3px; font-weight: bold; }
 .message.own .sender { color: #cce5ff; }
 
+/* Время сообщения */
+.message .time {
+  font-size: 0.65em;
+  color: #999;
+  float: right;
+  margin-top: 5px;
+  margin-left: 10px;
+}
+.message.own .time {
+  color: #cce5ff;
+}
+
 /* СИСТЕМНЫЕ СООБЩЕНИЯ */
 .message.system { align-self: center; background: #e4e6eb; color: #555; font-size: 0.85em; padding: 8px 14px; text-align: center; border-radius: 15px; box-shadow: none; max-width: 85%; font-style: normal; margin: 5px 0; }
 
