@@ -311,13 +311,11 @@ function subscribeToNewMessages() {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
     
-    // Если сообщение пришло в текущий открытый чат И мы на экране чата — показываем сразу
     if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
       addMessageToScreen(newMsg);
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
       markChatAsRead(msgChatId); 
     } else {
-      // Если мы НЕ в этом чате — показываем значок "!"
       if (newMsg.username !== myProfile.name) {
         showUnreadBadge(msgChatId);
       }
@@ -353,3 +351,27 @@ function handleTouchEnd(e) {
   const deltaX = e.changedTouches[0].screenX - touchStartX;
   currentSwipeElement.style.transition = 'transform 0.2s ease';
   currentSwipeElement.style.transform = 'translateX(0)';
+  if (deltaX < -50) {
+    const sender = currentSwipeElement.querySelector('.sender').innerText;
+    const content = currentSwipeElement.innerText.replace(sender, '').trim();
+    setReply({ username: sender, content: content });
+  }
+  currentSwipeElement = null;
+}
+function setReply(msg) { replyTo = msg; document.getElementById('reply-box').style.display = 'flex'; document.getElementById('reply-name').innerText = msg.username; document.getElementById('reply-text').innerText = msg.content; messageInput.focus(); }
+function cancelReply() { replyTo = null; document.getElementById('reply-box').style.display = 'none'; }
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "AirNet"; });
+
+// --- ЗАПУСК ---
+window.onload = () => {
+  initProfile().then(() => {
+    loadChatList();
+    document.getElementById('screen-chats').classList.add('active');
+    document.getElementById('bottom-nav').style.display = 'flex';
+    subscribeToNewMessages();
+    startPolling();
+  });
+  sendBtn.addEventListener('click', sendMessage);
+  messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+};
