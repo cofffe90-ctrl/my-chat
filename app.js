@@ -19,8 +19,7 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').classList.remove('show');
-    startSnow();
+    startSnow(30);
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const today = new Date().getDate();
@@ -31,7 +30,6 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.add('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').classList.remove('show');
   } else if (theme === 'personal') {
     const color = customColor || '#007bff';
     root.style.setProperty('--accent', color);
@@ -40,27 +38,24 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.add('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').classList.add('show');
   } else if (theme === 'dark') {
     document.body.classList.add('dark-theme');
     document.getElementById('check-winter').classList.remove('active');
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.add('active');
-    document.getElementById('color-picker').classList.remove('show');
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
 };
 
-window.startSnow = function() {
-  const count = 8; // Меньше снежинок (по количеству)
+window.startSnow = function(count) {
   for (let i = 0; i < count; i++) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    snowflake.style.animationDuration = (Math.random() * 5 + 7) + 's'; // 7-12 сек
+    snowflake.style.animationDuration = (Math.random() * 5 + 7) + 's';
     snowflake.style.animationDelay = Math.random() * 5 + 's';
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
@@ -69,6 +64,17 @@ window.startSnow = function() {
 
 window.setTheme = function(theme) {
   applyTheme(theme, localStorage.getItem('airnet_custom_color'));
+  if (theme === 'personal') openColorPicker();
+};
+
+window.openColorPicker = function() {
+  document.getElementById('color-picker-modal').classList.add('show');
+  const currentColor = localStorage.getItem('airnet_custom_color') || '#007bff';
+  document.getElementById('custom-color').value = currentColor;
+};
+
+window.closeColorPicker = function() {
+  document.getElementById('color-picker-modal').classList.remove('show');
 };
 
 document.getElementById('custom-color').addEventListener('input', (e) => {
@@ -77,10 +83,32 @@ document.getElementById('custom-color').addEventListener('input', (e) => {
   applyTheme('personal', color);
 });
 
-// Загрузка темы при старте
+// Загрузка темы при старте (без открытия палитры)
 const savedTheme = localStorage.getItem('airnet_theme') || 'personal';
 const savedColor = localStorage.getItem('airnet_custom_color') || '#007bff';
-applyTheme(savedTheme, savedColor);
+(function() {
+  const root = document.documentElement;
+  if (savedTheme === 'winter') {
+    root.style.setProperty('--accent', '#a0d8ef');
+    root.style.setProperty('--accent-light', '#e0f2fe');
+    document.getElementById('check-winter').classList.add('active');
+    startSnow(30);
+  } else if (savedTheme === 'day') {
+    const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
+    const today = new Date().getDate();
+    const color = dayColors[today % dayColors.length];
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-light', color + '33');
+    document.getElementById('check-day').classList.add('active');
+  } else if (savedTheme === 'personal') {
+    root.style.setProperty('--accent', savedColor);
+    root.style.setProperty('--accent-light', savedColor + '33');
+    document.getElementById('check-personal').classList.add('active');
+  } else if (savedTheme === 'dark') {
+    document.body.classList.add('dark-theme');
+    document.getElementById('check-dark').classList.add('active');
+  }
+})();
 
 // --- ПРОФИЛЬ ---
 async function initProfile() {
@@ -296,10 +324,10 @@ function setupSwipeToDelete(el, chatId, container) {
 
 // --- МОДАЛЬНОЕ ОКНО ---
 const modal = document.getElementById('new-chat-modal');
-document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
+document.getElementById('new-chat-btn').addEventListener('click', () => { modal.classList.add('show'); });
 window.closeModal = function() {
-  modal.style.opacity = '0';
-  setTimeout(() => { modal.style.display = 'none'; modal.style.opacity = '1'; document.getElementById('search-id-input').value = ''; }, 200);
+  modal.classList.remove('show');
+  document.getElementById('search-id-input').value = '';
 };
 
 window.createNewChat = async function() {
