@@ -326,30 +326,29 @@ async function sendMessage() {
   sendBtn.disabled = false;
 }
 
-// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ (ИСПРАВЛЕНА) ---
+// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ ---
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
     
-    // Если сообщение в текущем чате и мы на экране чата — показываем сразу
     if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
       addMessageToScreen(newMsg);
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
       markChatAsRead(msgChatId); 
     } else {
-      // Иначе — показываем "!" (если это не наше сообщение)
       if (newMsg.sender_id !== myProfile.id && newMsg.username !== myProfile.name) {
         showUnreadBadge(msgChatId);
       }
     }
-    // Обновляем список чатов (чтобы подтянуть превью)
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 }
 
+// --- ПРИНУДИТЕЛЬНЫЙ ОПРОС (ПОДСТРАХОВКА) ---
 function startPolling() {
   setInterval(async () => {
+    // 1. Если мы в чате — проверяем новые сообщения для отображения
     if (document.getElementById('screen-chat-room').classList.contains('active')) {
       let query = db.from('messages').select('*').gt('id', lastMessageId).order('created_at', { ascending: true });
       if (currentChatId === 'global') query = query.is('chat_id', null);
@@ -362,7 +361,32 @@ function startPolling() {
         });
       }
     }
-  }, 2000);
+
+    // 2. Проверяем ВСЕ чаты на наличие новых сообщений (для значков "!")
+    const lastReadGlobal = parseInt(localStorage.getItem('last_read_id_global') || 0);
+    const { data: globalMsgs } = await db.from('messages').select('id').is('chat_id', null).order('created_at', { ascending: false }).limit(1);
+    if (globalMsgs && globalMsgs.length > 0 && globalMsgs[0].id > lastReadGlobal) {
+      document.getElementById('badge-global').style.display = 'flex';
+    } else {
+      document.getElementById('badge-global').style.display = 'none';
+    }
+
+    // Личные чаты
+    const chatItems = document.querySelectorAll('.chat-item.swipeable');
+    for (let item of chatItems) {
+      const chatId = item.dataset.chatId;
+      if (!chatId) continue;
+      const lastRead = parseInt(localStorage.getItem(`last_read_id_${chatId}`) || 0);
+      const { data: msgs } = await db.from('messages').select('id').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(1);
+      if (msgs && msgs.length > 0 && msgs[0].id > lastRead) {
+        const badge = document.getElementById(`badge-${chatId}`);
+        if (badge) badge.style.display = 'flex';
+      } else {
+        const badge = document.getElementById(`badge-${chatId}`);
+        if (badge) badge.style.display = 'none';
+      }
+    }
+  }, 2000); // Каждые 2 секунды
 }
 
 // --- СВАЙП ДЛЯ ОТВЕТА ---
