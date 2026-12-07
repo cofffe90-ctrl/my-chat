@@ -5,7 +5,6 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
-let unreadCounts = {}; // Храним количество непрочитанных
 
 // --- ПРОФИЛЬ ---
 async function initProfile() {
