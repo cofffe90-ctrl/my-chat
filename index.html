@@ -11,16 +11,7 @@
   <div id="app">
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
-      <div class="chat-list" id="chat-list-container">
-        <div class="chat-item" onclick="openGlobalChat()">
-          <div class="chat-avatar">💬</div>
-          <div class="chat-info">
-            <div class="chat-name">Общий чат</div>
-            <div class="chat-preview">Кликни, чтобы открыть</div>
-          </div>
-          <div class="unread-badge" id="badge-global" style="display: none;">!</div>
-        </div>
-      </div>
+      <div class="chat-list" id="chat-list-container"></div>
       <button id="new-chat-btn">Новый чат</button>
     </div>
 
@@ -32,9 +23,7 @@
         </div>
         <div class="status" id="chat-status"></div>
       </div>
-      
       <div id="messages"></div>
-      
       <div id="reply-box" style="display: none;">
         <div class="reply-content">
           <span>Ответ на: <span id="reply-name"></span></span>
@@ -42,7 +31,6 @@
         </div>
         <button onclick="cancelReply()" class="cancel-reply">✖</button>
       </div>
-
       <div id="input-area">
         <input type="text" id="message-input" placeholder="Сообщение...">
         <button id="send-btn">➤</button>
@@ -62,6 +50,36 @@
           <label>Изменить имя:</label>
           <input type="text" id="profile-name-input" placeholder="Введите имя">
           <button id="save-name-btn">Сохранить</button>
+        </div>
+        
+        <!-- БЛОК ОФОРМЛЕНИЯ -->
+        <div class="theme-section">
+          <h3>Оформление</h3>
+          
+          <div class="theme-item" onclick="setTheme('winter')">
+            <span>Зимнее</span>
+            <div class="theme-checkbox" id="check-winter"></div>
+          </div>
+          
+          <div class="theme-item" onclick="setTheme('day')">
+            <span>Цвет дня</span>
+            <div class="theme-checkbox" id="check-day"></div>
+          </div>
+          
+          <div class="theme-item" onclick="setTheme('personal')">
+            <span>Персональное</span>
+            <div class="theme-checkbox" id="check-personal"></div>
+          </div>
+          
+          <div class="theme-item" onclick="setTheme('dark')">
+            <span>Тёмное</span>
+            <div class="theme-checkbox" id="check-dark"></div>
+          </div>
+        </div>
+        
+        <!-- Палитра (скрыта по умолчанию) -->
+        <div id="color-picker" style="display: none; margin-top: 15px;">
+          <input type="color" id="custom-color" style="width: 100%; height: 50px; border-radius: 8px; cursor: pointer;">
         </div>
       </div>
     </div>
