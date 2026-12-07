@@ -55,7 +55,7 @@ async function openGlobalChat() {
   document.getElementById('chat-status').innerText = ''; 
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
-  markChatAsRead('global');
+  await markChatAsRead('global'); // Ждем, пока прочитается
   await loadMessages();
 }
 
@@ -64,7 +64,7 @@ async function openPersonalChat(chatId, partnerName, partnerId) {
   document.getElementById('chat-title-name').innerText = partnerName;
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
-  markChatAsRead(chatId);
+  await markChatAsRead(chatId); // Ждем
   await loadMessages();
   updateChatStatus(partnerId);
   setInterval(() => updateChatStatus(partnerId), 30000);
@@ -130,8 +130,9 @@ async function loadChatList() {
   checkUnread('global');
 }
 
+// ПРОВЕРКА НЕПРОЧИТАННЫХ (исправленная)
 async function checkUnread(chatId) {
-  const lastRead = localStorage.getItem(`last_read_${chatId}`) || 0;
+  // Получаем ID последнего сообщения в чате
   let query = db.from('messages').select('id').order('created_at', { ascending: false }).limit(1);
   if (chatId === 'global') query = query.is('chat_id', null);
   else query = query.eq('chat_id', chatId);
@@ -139,7 +140,10 @@ async function checkUnread(chatId) {
   const { data } = await query;
   if (data && data.length > 0) {
     const lastMsgId = data[0].id;
-    if (lastMsgId > parseInt(lastRead)) {
+    // Получаем ID, который мы запомнили как прочитанный (по умолчанию 0)
+    const lastReadId = parseInt(localStorage.getItem(`last_read_id_${chatId}`) || 0);
+    
+    if (lastMsgId > lastReadId) {
       const badge = document.getElementById(`badge-${chatId}`);
       if (badge) badge.style.display = 'flex';
     }
@@ -153,8 +157,18 @@ function showUnreadBadge(chatId) {
   }
 }
 
-function markChatAsRead(chatId) {
-  localStorage.setItem(`last_read_${chatId}`, Date.now());
+// ПОМЕТКА ПРОЧИТАННЫМ (исправленная)
+async function markChatAsRead(chatId) {
+  // Получаем ID последнего сообщения
+  let query = db.from('messages').select('id').order('created_at', { ascending: false }).limit(1);
+  if (chatId === 'global') query = query.is('chat_id', null);
+  else query = query.eq('chat_id', chatId);
+  
+  const { data } = await query;
+  if (data && data.length > 0) {
+    // Сохраняем ID сообщения, а не время
+    localStorage.setItem(`last_read_id_${chatId}`, data[0].id);
+  }
   const badge = document.getElementById(`badge-${chatId}`);
   if (badge) badge.style.display = 'none';
 }
@@ -376,6 +390,17 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) docu
 
 // --- ЗАПУСК ---
 window.onload = () => {
+  // Очищаем старые ключи от предыдущей версии (чтобы не мешали)
+  localStorage.removeItem('last_read_global');
+  localStorage.removeItem('last_read_1'); // и т.д., если были
+  // Можно просто очистить всё, что начинается с last_read_, но для простоты:
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
+      localStorage.removeItem(key);
+    }
+  }
+
   initProfile().then(() => {
     loadChatList();
     document.getElementById('screen-chats').classList.add('active');
