@@ -11,6 +11,7 @@ window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
+  document.querySelectorAll('.message').forEach(el => el.classList.remove('snowy'));
 
   if (theme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
@@ -21,6 +22,7 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-dark').classList.remove('active');
     document.getElementById('color-picker').style.display = 'none';
     startSnow();
+    document.querySelectorAll('.message').forEach(el => el.classList.add('snowy'));
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const today = new Date().getDate();
