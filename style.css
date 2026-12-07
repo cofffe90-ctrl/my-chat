@@ -10,7 +10,7 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 
 /* Шапки */
 .header { padding: 18px 20px; background: #007bff; color: white; font-size: 1.1em; font-weight: bold; display: flex; align-items: center; justify-content: space-between; height: 60px; flex-shrink: 0; }
-.chat-header { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.chat-header { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; height: 70px; }
 .chat-header .title-row { display: flex; justify-content: space-between; width: 100%; align-items: center; }
 .chat-header .status { font-size: 0.75em; font-weight: normal; opacity: 0.8; margin-top: 2px; }
 
@@ -25,10 +25,16 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 
 /* Кружок с "!" */
 .unread-badge {
+  display: none; /* Скрыт по умолчанию */
   background: #007bff; color: white; width: 24px; height: 24px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
+  align-items: center; justify-content: center;
   font-weight: bold; font-size: 0.9em; margin-left: 10px; flex-shrink: 0;
-  animation: popIn 0.3s ease-out;
+  animation: badgePop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Плавное появление */
+}
+
+@keyframes badgePop {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 /* Кнопка НОВЫЙ ЧАТ */
