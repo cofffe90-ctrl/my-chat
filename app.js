@@ -6,6 +6,81 @@ let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
 
+// --- ОФОРМЛЕНИЕ ---
+function applyTheme(theme, customColor) {
+  const root = document.documentElement;
+  document.body.classList.remove('dark-theme');
+  document.querySelectorAll('.snowflake').forEach(el => el.remove());
+
+  if (theme === 'winter') {
+    root.style.setProperty('--accent', '#a0d8ef');
+    root.style.setProperty('--accent-light', '#e0f2fe');
+    document.getElementById('check-winter').classList.add('active');
+    document.getElementById('check-day').classList.remove('active');
+    document.getElementById('check-personal').classList.remove('active');
+    document.getElementById('check-dark').classList.remove('active');
+    document.getElementById('color-picker').style.display = 'none';
+    startSnow();
+  } else if (theme === 'day') {
+    const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
+    const today = new Date().getDate();
+    const color = dayColors[today % dayColors.length];
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-light', color + '33');
+    document.getElementById('check-winter').classList.remove('active');
+    document.getElementById('check-day').classList.add('active');
+    document.getElementById('check-personal').classList.remove('active');
+    document.getElementById('check-dark').classList.remove('active');
+    document.getElementById('color-picker').style.display = 'none';
+  } else if (theme === 'personal') {
+    const color = customColor || '#007bff';
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-light', color + '33');
+    document.getElementById('check-winter').classList.remove('active');
+    document.getElementById('check-day').classList.remove('active');
+    document.getElementById('check-personal').classList.add('active');
+    document.getElementById('check-dark').classList.remove('active');
+    document.getElementById('color-picker').style.display = 'block';
+  } else if (theme === 'dark') {
+    document.body.classList.add('dark-theme');
+    document.getElementById('check-winter').classList.remove('active');
+    document.getElementById('check-day').classList.remove('active');
+    document.getElementById('check-personal').classList.remove('active');
+    document.getElementById('check-dark').classList.add('active');
+    document.getElementById('color-picker').style.display = 'none';
+  }
+  localStorage.setItem('airnet_theme', theme);
+  if (customColor) localStorage.setItem('airnet_custom_color', customColor);
+}
+
+function startSnow() {
+  for (let i = 0; i < 30; i++) {
+    const snowflake = document.createElement('div');
+    snowflake.classList.add('snowflake');
+    snowflake.innerText = '❄';
+    snowflake.style.left = Math.random() * 100 + 'vw';
+    snowflake.style.animationDuration = (Math.random() * 3 + 2) + 's';
+    snowflake.style.animationDelay = Math.random() * 5 + 's';
+    snowflake.style.fontSize = (Math.random() * 10 + 10) + 'px';
+    document.body.appendChild(snowflake);
+  }
+}
+
+function setTheme(theme) {
+  applyTheme(theme, localStorage.getItem('airnet_custom_color'));
+}
+
+document.getElementById('custom-color').addEventListener('input', (e) => {
+  const color = e.target.value;
+  if (color === '#000000' || color === '#ffffff') return;
+  applyTheme('personal', color);
+});
+
+// Загрузка темы при старте
+const savedTheme = localStorage.getItem('airnet_theme') || 'personal';
+const savedColor = localStorage.getItem('airnet_custom_color') || '#007bff';
+applyTheme(savedTheme, savedColor);
+
 // --- ПРОФИЛЬ ---
 async function initProfile() {
   if (!myProfile) {
@@ -85,11 +160,9 @@ async function updateChatStatus(partnerId) {
   }
 }
 
-// --- СПИСОК ЧАТОВ (ПЛАВНОЕ ДОБАВЛЕНИЕ) ---
+// --- СПИСОК ЧАТОВ ---
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
-  
-  // Очищаем только если это первый запуск (чтобы не ломать анимацию)
   if (!document.getElementById('global-chat-item')) {
     container.innerHTML = `
       <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
@@ -111,11 +184,9 @@ async function loadChatList() {
       const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
       const partnerName = partnerProfile ? partnerProfile.username : partnerId;
 
-      // Проверяем, есть ли уже этот чат на экране
       let existingChatEl = document.querySelector(`[data-chat-id="${chat.id}"]`);
 
       if (!existingChatEl) {
-        // Если нет — создаем новый элемент с анимацией
         const chatEl = document.createElement('div');
         chatEl.className = 'chat-item swipeable';
         chatEl.dataset.chatId = chat.id;
@@ -134,7 +205,6 @@ async function loadChatList() {
         container.appendChild(chatEl);
         checkUnread(chat.id);
       } else {
-        // Если есть — просто обновляем превью (например, если поменялся ник)
         const nameEl = existingChatEl.querySelector('.chat-name');
         if (nameEl && nameEl.innerText !== partnerName) nameEl.innerText = partnerName;
       }
@@ -249,7 +319,7 @@ async function createNewChat() {
   await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id, sender_id: 'system' }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
-  loadChatList(); // Он добавит только новый чат
+  loadChatList(); 
 }
 
 // --- СООБЩЕНИЯ ---
@@ -351,7 +421,6 @@ async function sendMessage() {
 
 // --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ И ЧАТЫ ---
 function subscribeToNewMessages() {
-  // 1. Подписка на сообщения
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
@@ -368,7 +437,6 @@ function subscribeToNewMessages() {
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 
-  // 2. Подписка на новые чаты
   db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
     const newChat = payload.new;
     if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) {
@@ -376,10 +444,8 @@ function subscribeToNewMessages() {
     }
   }).subscribe();
 
-  // 3. ПОДПИСКА НА УДАЛЕНИЕ ЧАТОВ (ЧТОБЫ У СОБЕСЕДНИКА ИСЧЕЗАЛ)
   db.channel('public:chats:delete').on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chats' }, payload => {
     const deletedChatId = payload.old.id;
-    // Находим элемент в списке и плавно удаляем его
     const chatEl = document.querySelector(`[data-chat-id="${deletedChatId}"]`);
     if (chatEl) {
       chatEl.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
@@ -428,7 +494,6 @@ function startPolling() {
       }
     }
 
-    // Проверка новых чатов (на случай, если Realtime не сработал)
     const { data: myChats } = await db.from('chats').select('id').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
     if (myChats) {
       let hasNew = false;
