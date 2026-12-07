@@ -6,12 +6,11 @@ let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
 
-// --- ОФОРМЛЕНИЕ (ГЛОБАЛЬНЫЕ ФУНКЦИИ) ---
+// --- ОФОРМЛЕНИЕ ---
 window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
-  document.querySelectorAll('.message').forEach(el => el.classList.remove('snowy'));
 
   if (theme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
@@ -22,7 +21,6 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-dark').classList.remove('active');
     document.getElementById('color-picker').style.display = 'none';
     startSnow();
-    document.querySelectorAll('.message').forEach(el => el.classList.add('snowy'));
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const today = new Date().getDate();
@@ -56,14 +54,15 @@ window.applyTheme = function(theme, customColor) {
 };
 
 window.startSnow = function() {
-  for (let i = 0; i < 30; i++) {
+  const count = 30;
+  for (let i = 0; i < count; i++) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
-    snowflake.style.left = Math.random() * 100 + 'vw';
-    snowflake.style.animationDuration = (Math.random() * 3 + 2) + 's';
+    snowflake.style.left = (i * (100 / count)) + 'vw';
+    snowflake.style.animationDuration = (Math.random() * 4 + 4) + 's';
     snowflake.style.animationDelay = Math.random() * 5 + 's';
-    snowflake.style.fontSize = (Math.random() * 10 + 10) + 'px';
+    snowflake.style.fontSize = (Math.random() * 8 + 10) + 'px';
     document.body.appendChild(snowflake);
   }
 };
