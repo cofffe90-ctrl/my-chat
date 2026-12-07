@@ -54,9 +54,15 @@ window.startSnow = function(count) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
+    // Равномерно по X
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    snowflake.style.animationDuration = (Math.random() * 5 + 7) + 's';
-    snowflake.style.animationDelay = Math.random() * 5 + 's';
+    // Случайная скорость (от 5 до 10 секунд)
+    const duration = Math.random() * 5 + 5;
+    snowflake.style.animationDuration = duration + 's';
+    // Случайная задержка, чтобы не падали кучками
+    const delay = Math.random() * 10; 
+    snowflake.style.animationDelay = delay + 's';
+    // Размер
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
