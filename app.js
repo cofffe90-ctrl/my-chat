@@ -17,12 +17,10 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
   
-  // Создаем или обновляем профиль
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
   
-  // Запускаем обновление статуса "в сети" каждые 30 секунд
   setInterval(updateLastSeen, 30000);
-  updateLastSeen(); // Сразу
+  updateLastSeen();
 }
 
 async function updateLastSeen() {
@@ -54,7 +52,7 @@ function switchTab(tab) {
 async function openGlobalChat() {
   currentChatId = 'global';
   document.getElementById('chat-title-name').innerText = 'Общий чат';
-  document.getElementById('chat-status').innerText = ''; // В общем чате статус не нужен
+  document.getElementById('chat-status').innerText = ''; 
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
   markChatAsRead('global');
@@ -68,25 +66,21 @@ async function openPersonalChat(chatId, partnerName, partnerId) {
   document.getElementById('screen-chat-room').classList.add('active');
   markChatAsRead(chatId);
   await loadMessages();
-  updateChatStatus(partnerId); // Обновляем статус "в сети"
-  setInterval(() => updateChatStatus(partnerId), 30000); // Обновляем каждые 30 сек
+  updateChatStatus(partnerId);
+  setInterval(() => updateChatStatus(partnerId), 30000);
 }
 
-// Обновление статуса в шапке чата
 async function updateChatStatus(partnerId) {
   if (!partnerId) return;
   const { data } = await db.from('profiles').select('last_seen').eq('short_id', partnerId).single();
   if (data && data.last_seen) {
     const lastSeen = new Date(data.last_seen);
-    const now = new Date();
-    const diffMin = Math.floor((now - lastSeen) / 60000);
-    
+    const diffMin = Math.floor((new Date() - lastSeen) / 60000);
     let statusText = '';
     if (diffMin < 1) statusText = 'в сети';
     else if (diffMin < 60) statusText = `был(а) ${diffMin} мин. назад`;
     else if (diffMin < 1440) statusText = `был(а) ${Math.floor(diffMin / 60)} ч. назад`;
     else statusText = 'был(а) давно';
-    
     document.getElementById('chat-status').innerText = statusText;
   }
 }
@@ -130,14 +124,12 @@ async function loadChatList() {
       setupSwipeToDelete(chatEl, chat.id, container);
       container.appendChild(chatEl);
       
-      // Проверяем, есть ли новые сообщения в этом чате
       checkUnread(chat.id);
     }
   }
-  checkUnread('global'); // Проверяем общий чат
+  checkUnread('global');
 }
 
-// Проверка новых сообщений
 async function checkUnread(chatId) {
   const lastRead = localStorage.getItem(`last_read_${chatId}`) || 0;
   let query = db.from('messages').select('id').order('created_at', { ascending: false }).limit(1);
@@ -148,14 +140,19 @@ async function checkUnread(chatId) {
   if (data && data.length > 0) {
     const lastMsgId = data[0].id;
     if (lastMsgId > parseInt(lastRead)) {
-      // Есть новые сообщения — показываем "!"
       const badge = document.getElementById(`badge-${chatId}`);
       if (badge) badge.style.display = 'flex';
     }
   }
 }
 
-// Помечаем чат как прочитанный
+function showUnreadBadge(chatId) {
+  const badge = document.getElementById(`badge-${chatId}`);
+  if (badge && badge.style.display === 'none') {
+    badge.style.display = 'flex'; 
+  }
+}
+
 function markChatAsRead(chatId) {
   localStorage.setItem(`last_read_${chatId}`, Date.now());
   const badge = document.getElementById(`badge-${chatId}`);
@@ -231,7 +228,7 @@ async function createNewChat() {
   await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
-  loadChatList();
+  loadChatList(); 
 }
 
 // --- СООБЩЕНИЯ ---
@@ -284,18 +281,10 @@ function addMessageToScreen(msg, isNew = false) {
     if (isNew && msg.username !== myProfile.name) {
       messageCount++; updateTitle();
       if (document.hidden) document.title = `(1) Новое сообщение | AirNet`;
-      markChatAsUnread(currentChatId); // Если пришло новое, а мы в чате — помечаем, что не прочитано (если не смотрим)
     }
   }
   messagesDiv.appendChild(msgElement);
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
-}
-
-function markChatAsUnread(chatId) {
-  // Если мы в чате, то не надо показывать "!" (мы же видим сообщение)
-  if (chatId === currentChatId && !document.hidden) return;
-  const badge = document.getElementById(`badge-${chatId}`);
-  if (badge) badge.style.display = 'flex';
 }
 
 async function sendMessage() {
@@ -320,14 +309,20 @@ async function sendMessage() {
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
-    const isCurrent = (currentChatId === 'global' && (newMsg.chat_id === null || newMsg.chat_id === '')) || (newMsg.chat_id == currentChatId);
-    if (isCurrent) {
+    const msgChatId = newMsg.chat_id || 'global'; 
+    
+    // Если сообщение пришло в текущий открытый чат И мы на экране чата — показываем сразу
+    if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
       addMessageToScreen(newMsg);
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
+      markChatAsRead(msgChatId); 
+    } else {
+      // Если мы НЕ в этом чате — показываем значок "!"
+      if (newMsg.username !== myProfile.name) {
+        showUnreadBadge(msgChatId);
+      }
     }
-    if (newMsg.chat_id && newMsg.username !== myProfile.name) {
-      markChatAsUnread(newMsg.chat_id);
-    }
+    
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 }
@@ -358,27 +353,3 @@ function handleTouchEnd(e) {
   const deltaX = e.changedTouches[0].screenX - touchStartX;
   currentSwipeElement.style.transition = 'transform 0.2s ease';
   currentSwipeElement.style.transform = 'translateX(0)';
-  if (deltaX < -50) {
-    const sender = currentSwipeElement.querySelector('.sender').innerText;
-    const content = currentSwipeElement.innerText.replace(sender, '').trim();
-    setReply({ username: sender, content: content });
-  }
-  currentSwipeElement = null;
-}
-function setReply(msg) { replyTo = msg; document.getElementById('reply-box').style.display = 'flex'; document.getElementById('reply-name').innerText = msg.username; document.getElementById('reply-text').innerText = msg.content; messageInput.focus(); }
-function cancelReply() { replyTo = null; document.getElementById('reply-box').style.display = 'none'; }
-
-document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "AirNet"; });
-
-// --- ЗАПУСК ---
-window.onload = () => {
-  initProfile().then(() => {
-    loadChatList();
-    document.getElementById('screen-chats').classList.add('active');
-    document.getElementById('bottom-nav').style.display = 'flex';
-    subscribeToNewMessages();
-    startPolling();
-  });
-  sendBtn.addEventListener('click', sendMessage);
-  messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
-};
