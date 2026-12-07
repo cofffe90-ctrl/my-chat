@@ -18,7 +18,6 @@ async function initProfile() {
   document.getElementById('profile-name-input').value = myProfile.name;
   
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
-  
   setInterval(updateLastSeen, 30000);
   updateLastSeen();
 }
@@ -35,6 +34,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
   document.getElementById('profile-display-name').innerText = newName;
   await db.from('profiles').upsert({ short_id: myProfile.id, username: newName, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
   alert('Имя сохранено!');
+  if (currentChatId) loadMessages(); 
 });
 
 // --- НАВИГАЦИЯ ---
@@ -225,7 +225,7 @@ async function createNewChat() {
   const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
   if (chatError) { alert('Ошибка создания чата: ' + chatError.message); return; }
   
-  await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id }]);
+  await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id, sender_id: 'system' }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
   loadChatList(); 
@@ -250,11 +250,18 @@ async function loadMessages() {
   if (currentChatId === 'global') query = query.is('chat_id', null); 
   else query = query.eq('chat_id', currentChatId);
 
-  const { data } = await query;
-  if (data) {
-    messageCount = data.filter(m => m.username !== 'Система').length;
+  const { data: messages } = await query;
+  if (messages) {
+    const { data: profiles } = await db.from('profiles').select('short_id, username');
+    const profileMap = {};
+    if (profiles) profiles.forEach(p => profileMap[p.short_id] = p.username);
+
+    messageCount = messages.filter(m => m.username !== 'Система').length;
     updateTitle();
-    data.forEach(msg => {
+    messages.forEach(msg => {
+      if (msg.sender_id && profileMap[msg.sender_id]) {
+        msg.username = profileMap[msg.sender_id];
+      }
       addMessageToScreen(msg);
       if (msg.id > lastMessageId) lastMessageId = msg.id;
     });
@@ -271,7 +278,7 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.innerText = msg.content; 
   } else {
     msgElement.classList.add('message');
-    if (msg.username === myProfile.name) msgElement.classList.add('own');
+    if (msg.sender_id === myProfile.id || msg.username === myProfile.name) msgElement.classList.add('own');
     msgElement.addEventListener('touchstart', handleTouchStart, {passive: true});
     msgElement.addEventListener('touchmove', handleTouchMove, {passive: true});
     msgElement.addEventListener('touchend', handleTouchEnd, {passive: true});
@@ -290,7 +297,12 @@ function addMessageToScreen(msg, isNew = false) {
 async function sendMessage() {
   const content = messageInput.value.trim();
   if (!content) return;
-  let msgData = { username: myProfile.name, content: content, chat_id: currentChatId === 'global' ? null : currentChatId };
+  let msgData = { 
+    username: myProfile.name, 
+    content: content, 
+    chat_id: currentChatId === 'global' ? null : currentChatId,
+    sender_id: myProfile.id
+  };
   if (replyTo) { msgData.reply_text = `${replyTo.username}: ${replyTo.content.substring(0, 20)}...`; cancelReply(); }
   sendBtn.disabled = true;
   const { error, data } = await db.from('messages').insert([msgData]).select().single();
@@ -316,11 +328,10 @@ function subscribeToNewMessages() {
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
       markChatAsRead(msgChatId); 
     } else {
-      if (newMsg.username !== myProfile.name) {
+      if (newMsg.sender_id !== myProfile.id && newMsg.username !== myProfile.name) {
         showUnreadBadge(msgChatId);
       }
     }
-    
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 }
