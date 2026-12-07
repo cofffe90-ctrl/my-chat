@@ -130,7 +130,7 @@ body { background-color: var(--bg); height: 100vh; overflow: hidden; color: var(
 .message .reply-quote { font-size: 0.85em; border-left: 3px solid #999; background: rgba(0, 0, 0, 0.05); color: #555; padding: 6px 10px; margin-bottom: 6px; border-radius: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .message.own .reply-quote { border-left: 3px solid #cce5ff; background: rgba(255, 255, 255, 0.2); color: #ffffff; }
 
-/* Снежинки (зимнее) */
+/* Снежинки */
 .snowflake {
   position: fixed; top: -10px; color: #a0d8ef; font-size: 1.2em; opacity: 0.8;
   animation: fall linear infinite; pointer-events: none; z-index: 0;
@@ -138,9 +138,6 @@ body { background-color: var(--bg); height: 100vh; overflow: hidden; color: var(
 @keyframes fall {
   to { transform: translateY(100vh) rotate(360deg); }
 }
-
-/* Сосульки (зимнее) */
-.message.snowy { border-bottom: 2px solid #a0d8ef; }
 
 /* Тёмная тема */
 body.dark-theme {
