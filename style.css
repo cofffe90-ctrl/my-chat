@@ -4,64 +4,48 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 #app { display: flex; flex-direction: column; height: 100vh; max-width: 600px; margin: 0 auto; background: white; position: relative; overflow: hidden; }
 
 /* АНИМАЦИИ ЭКРАНОВ */
-.screen {
-  display: flex; flex-direction: column; height: 100%; position: absolute; top: 0; left: 0; width: 100%;
-  background: white; z-index: 1; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
+.screen { display: flex; flex-direction: column; height: 100%; position: absolute; top: 0; left: 0; width: 100%; background: white; z-index: 1; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 #screen-chats { transform: translateX(0); z-index: 1; }
 .screen.active { transform: translateX(0); z-index: 2; }
 
 /* Шапки */
-.header {
-  padding: 18px 20px; background: #007bff; color: white; font-size: 1.1em; font-weight: bold;
-  display: flex; align-items: center; justify-content: space-between; height: 60px; flex-shrink: 0;
-}
-.chat-header span:last-child { font-size: 0.85em; font-weight: normal; opacity: 0.9; }
+.header { padding: 18px 20px; background: #007bff; color: white; font-size: 1.1em; font-weight: bold; display: flex; align-items: center; justify-content: space-between; height: 60px; flex-shrink: 0; }
+.chat-header { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.chat-header .title-row { display: flex; justify-content: space-between; width: 100%; align-items: center; }
+.chat-header .status { font-size: 0.75em; font-weight: normal; opacity: 0.8; margin-top: 2px; }
 
 /* Список чатов */
 .chat-list { flex: 1; overflow-y: auto; padding-bottom: 80px; }
-.chat-item { 
-  display: flex; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; align-items: center; 
-  transition: background 0.2s; 
-  /* Плавное появление */
-  animation: chatAppear 0.25s ease-out forwards;
-}
+.chat-item { display: flex; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; align-items: center; transition: background 0.2s; animation: chatAppear 0.25s ease-out forwards; position: relative; }
 .chat-item:hover { background: #f9f9f9; }
 .chat-avatar { width: 50px; height: 50px; background: #e4e6eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 15px; flex-shrink: 0; }
+.chat-info { flex: 1; }
 .chat-name { font-weight: bold; color: #333; }
 .chat-preview { color: #888; font-size: 0.9em; margin-top: 5px; }
 
-/* Кнопка НОВЫЙ ЧАТ */
-#new-chat-btn {
-  position: absolute; bottom: 70px; left: 15px; width: calc(100% - 30px);
-  padding: 15px; border: none; border-radius: 12px; background: #007bff; color: white;
-  font-size: 1.1em; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,123,255,0.3);
-  z-index: 5;
+/* Кружок с "!" */
+.unread-badge {
+  background: #007bff; color: white; width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold; font-size: 0.9em; margin-left: 10px; flex-shrink: 0;
+  animation: popIn 0.3s ease-out;
 }
+
+/* Кнопка НОВЫЙ ЧАТ */
+#new-chat-btn { position: absolute; bottom: 70px; left: 15px; width: calc(100% - 30px); padding: 15px; border: none; border-radius: 12px; background: #007bff; color: white; font-size: 1.1em; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,123,255,0.3); z-index: 5; }
 
 /* ОКНО ЧАТА */
 #messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 8px; background: #ffffff; }
-
-/* Пузыри сообщений */
-.message { padding: 10px 15px; border-radius: 15px; background: #f0f2f5; max-width: 80%; word-wrap: break-word; position: relative; color: #333; transition: transform 0.2s ease; }
+.message { padding: 10px 15px; border-radius: 15px; background: #f0f2f5; max-width: 80%; word-wrap: break-word; position: relative; color: #333; transition: transform 0.2s ease; animation: popIn 0.2s ease-out forwards; }
 .message.own { background: #007bff; color: white; align-self: flex-end; }
-
-/* Ники */
 .message .sender { font-size: 0.75em; color: #888; margin-bottom: 3px; font-weight: bold; }
 .message.own .sender { color: #cce5ff; }
 
 /* СИСТЕМНЫЕ СООБЩЕНИЯ */
-.message.system {
-  align-self: center; background: #e4e6eb; color: #555; font-size: 0.85em;
-  padding: 8px 14px; text-align: center; border-radius: 15px; box-shadow: none; max-width: 85%;
-  font-style: normal; margin: 5px 0; 
-}
+.message.system { align-self: center; background: #e4e6eb; color: #555; font-size: 0.85em; padding: 8px 14px; text-align: center; border-radius: 15px; box-shadow: none; max-width: 85%; font-style: normal; margin: 5px 0; }
 
-/* Блок ответа (ПЛАШКА НАД ПОЛЕМ ВВОДА) */
-#reply-box {
-  display: flex; justify-content: space-between; align-items: center; background: #f0f2f5;
-  padding: 10px 15px; border-left: 4px solid #007bff; margin: 0 10px; border-radius: 8px;
-}
+/* Блок ответа */
+#reply-box { display: flex; justify-content: space-between; align-items: center; background: #f0f2f5; padding: 10px 15px; border-left: 4px solid #007bff; margin: 0 10px; border-radius: 8px; }
 .reply-content { display: flex; flex-direction: column; font-size: 0.85em; color: #666; max-width: 90%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cancel-reply { background: none; border: none; font-size: 1.2em; color: #999; cursor: pointer; }
 
@@ -81,19 +65,13 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .input-group button { padding: 12px; background: #007bff; color: white; border: none; border-radius: 8px; cursor: pointer; }
 
 /* Нижняя навигация */
-#bottom-nav {
-  position: absolute; bottom: 0; left: 0; width: 100%; height: 60px; background: white;
-  display: flex; border-top: 1px solid #ddd; z-index: 100;
-}
+#bottom-nav { position: absolute; bottom: 0; left: 0; width: 100%; height: 60px; background: white; display: flex; border-top: 1px solid #ddd; z-index: 100; }
 .nav-btn { flex: 1; background: none; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888; font-size: 0.75em; cursor: pointer; }
 .nav-btn .icon { font-size: 1.5em; margin-bottom: 2px; }
 .nav-btn.active { color: #007bff; font-weight: bold; }
 
 /* Модальное окно */
-#new-chat-modal {
-  display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center;
-}
+#new-chat-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center; }
 .modal-content { background: white; padding: 25px; border-radius: 15px; width: 90%; max-width: 350px; text-align: center; }
 .modal-content h3 { margin-bottom: 10px; }
 .modal-content p { color: #666; font-size: 0.9em; margin-bottom: 15px; }
@@ -104,50 +82,23 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .btn-create { background: #007bff; color: white; }
 
 /* ========================================= */
-/* СТИЛИ ДЛЯ ЛИЧНЫХ ЧАТОВ И СВАЙПА */
+/* АНИМАЦИИ И СВАЙПЫ */
 /* ========================================= */
 
 @keyframes popIn { from { opacity: 0; } to { opacity: 1; } }
-.message { animation: popIn 0.2s ease-out forwards; }
-
-/* ЦВЕТА ДЛЯ ОТВЕТОВ */
-.message .reply-quote {
-  font-size: 0.85em; border-left: 3px solid #999; background: rgba(0, 0, 0, 0.05);
-  color: #555; padding: 6px 10px; margin-bottom: 6px; border-radius: 4px;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-.message.own .reply-quote {
-  border-left: 3px solid #cce5ff; background: rgba(255, 255, 255, 0.2); color: #ffffff;
-}
-
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes scaleIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 #new-chat-modal { animation: fadeIn 0.2s ease-out; }
 .modal-content { animation: scaleIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 
-/* ========================================= */
-/* АНИМАЦИИ СПИСКА ЧАТОВ */
-/* ========================================= */
+@keyframes chatAppear { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+.chat-item.removing { animation: chatRemove 0.3s ease-in forwards; pointer-events: none; }
+@keyframes chatRemove { 0% { opacity: 1; transform: scale(1); max-height: 100px; padding: 15px; } 50% { opacity: 0.5; transform: scale(0.9); } 100% { opacity: 0; transform: scale(0.8); max-height: 0; padding: 0; border: none; } }
 
-/* Плавное появление чата */
-@keyframes chatAppear {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Плавное удаление чата (сжатие в высоту) */
-.chat-item.removing {
-  animation: chatRemove 0.3s ease-in forwards;
-  pointer-events: none; /* Чтобы нельзя было нажать во время удаления */
-}
-
-@keyframes chatRemove {
-  0% { opacity: 1; transform: scale(1); max-height: 100px; padding: 15px; margin-bottom: 0; }
-  50% { opacity: 0.5; transform: scale(0.9); }
-  100% { opacity: 0; transform: scale(0.8); max-height: 0; padding: 0; margin-bottom: 0; border: none; }
-}
-
-/* Свайп для удаления */
 .chat-item.swipeable { padding: 0; position: relative; overflow: hidden; display: block; animation: chatAppear 0.25s ease-out forwards; }
 .chat-content { display: flex; padding: 15px; background: white; position: relative; z-index: 2; transition: transform 0.2s ease; align-items: center; width: 100%; }
 .swipe-delete-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #ff3b30; color: white; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; font-weight: bold; z-index: 1; }
+
+/* Цвета для цитат */
+.message .reply-quote { font-size: 0.85em; border-left: 3px solid #999; background: rgba(0, 0, 0, 0.05); color: #555; padding: 6px 10px; margin-bottom: 6px; border-radius: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.message.own .reply-quote { border-left: 3px solid #cce5ff; background: rgba(255, 255, 255, 0.2); color: #ffffff; }
