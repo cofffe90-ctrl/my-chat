@@ -6,8 +6,8 @@ let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
 
-// --- ОФОРМЛЕНИЕ ---
-function applyTheme(theme, customColor) {
+// --- ОФОРМЛЕНИЕ (ГЛОБАЛЬНЫЕ ФУНКЦИИ) ---
+window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
@@ -51,9 +51,9 @@ function applyTheme(theme, customColor) {
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
-}
+};
 
-function startSnow() {
+window.startSnow = function() {
   for (let i = 0; i < 30; i++) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
@@ -64,11 +64,11 @@ function startSnow() {
     snowflake.style.fontSize = (Math.random() * 10 + 10) + 'px';
     document.body.appendChild(snowflake);
   }
-}
+};
 
-function setTheme(theme) {
+window.setTheme = function(theme) {
   applyTheme(theme, localStorage.getItem('airnet_custom_color'));
-}
+};
 
 document.getElementById('custom-color').addEventListener('input', (e) => {
   const color = e.target.value;
@@ -113,7 +113,7 @@ document.getElementById('save-name-btn').addEventListener('click', async () => {
 });
 
 // --- НАВИГАЦИЯ ---
-function switchTab(tab) {
+window.switchTab = function(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
   const chatsScreen = document.getElementById('screen-chats');
   const profileScreen = document.getElementById('screen-profile');
@@ -122,9 +122,9 @@ function switchTab(tab) {
   else { chatsScreen.classList.remove('active'); profileScreen.classList.add('active'); }
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(tab === 'chats' ? 'nav-chats' : 'nav-profile').classList.add('active');
-}
+};
 
-async function openGlobalChat() {
+window.openGlobalChat = async function() {
   currentChatId = 'global';
   document.getElementById('chat-title-name').innerText = 'Общий чат';
   document.getElementById('chat-status').innerText = ''; 
@@ -132,9 +132,9 @@ async function openGlobalChat() {
   document.getElementById('screen-chat-room').classList.add('active');
   await markChatAsRead('global');
   await loadMessages();
-}
+};
 
-async function openPersonalChat(chatId, partnerName, partnerId) {
+window.openPersonalChat = async function(chatId, partnerName, partnerId) {
   currentChatId = chatId;
   document.getElementById('chat-title-name').innerText = partnerName;
   document.getElementById('screen-chats').classList.remove('active');
@@ -143,7 +143,7 @@ async function openPersonalChat(chatId, partnerName, partnerId) {
   await loadMessages();
   updateChatStatus(partnerId);
   setInterval(() => updateChatStatus(partnerId), 30000);
-}
+};
 
 async function updateChatStatus(partnerId) {
   if (!partnerId) return;
@@ -296,12 +296,12 @@ function setupSwipeToDelete(el, chatId, container) {
 // --- МОДАЛЬНОЕ ОКНО ---
 const modal = document.getElementById('new-chat-modal');
 document.getElementById('new-chat-btn').addEventListener('click', () => { modal.style.display = 'flex'; });
-function closeModal() {
+window.closeModal = function() {
   modal.style.opacity = '0';
   setTimeout(() => { modal.style.display = 'none'; modal.style.opacity = '1'; document.getElementById('search-id-input').value = ''; }, 200);
-}
+};
 
-async function createNewChat() {
+window.createNewChat = async function() {
   const targetId = document.getElementById('search-id-input').value.trim();
   if (targetId === myProfile.id) { alert('Это ваш собственный ID.'); return; }
 
@@ -320,7 +320,7 @@ async function createNewChat() {
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
   loadChatList(); 
-}
+};
 
 // --- СООБЩЕНИЯ ---
 const messagesDiv = document.getElementById('messages');
@@ -525,7 +525,7 @@ function handleTouchEnd(e) {
   currentSwipeElement = null;
 }
 function setReply(msg) { replyTo = msg; document.getElementById('reply-box').style.display = 'flex'; document.getElementById('reply-name').innerText = msg.username; document.getElementById('reply-text').innerText = msg.content; messageInput.focus(); }
-function cancelReply() { replyTo = null; document.getElementById('reply-box').style.display = 'none'; }
+window.cancelReply = function() { replyTo = null; document.getElementById('reply-box').style.display = 'none'; };
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "AirNet"; });
 
