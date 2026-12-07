@@ -291,8 +291,19 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.addEventListener('touchmove', handleTouchMove, {passive: true});
     msgElement.addEventListener('touchend', handleTouchEnd, {passive: true});
     msgElement.addEventListener('dblclick', () => setReply(msg));
+    
+    // --- ВРЕМЯ СООБЩЕНИЯ ---
+    let timeHtml = '';
+    if (msg.created_at) {
+      const date = new Date(msg.created_at);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      timeHtml = `<span class="time">${hours}:${minutes}</span>`;
+    }
+
     let replyHtml = msg.reply_text ? `<div class="reply-quote">${msg.reply_text}</div>` : '';
-    msgElement.innerHTML = `<div class="sender">${msg.username}</div>${replyHtml}<div>${msg.content}</div>`;
+    msgElement.innerHTML = `<div class="sender">${msg.username}</div>${replyHtml}<div>${msg.content}</div>${timeHtml}`;
+    
     if (isNew && msg.username !== myProfile.name) {
       messageCount++; updateTitle();
       if (document.hidden) document.title = `(1) Новое сообщение | AirNet`;
@@ -326,7 +337,6 @@ async function sendMessage() {
   sendBtn.disabled = false;
 }
 
-// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ ---
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
@@ -345,10 +355,8 @@ function subscribeToNewMessages() {
   }).subscribe();
 }
 
-// --- ПРИНУДИТЕЛЬНЫЙ ОПРОС (ПОДСТРАХОВКА) ---
 function startPolling() {
   setInterval(async () => {
-    // 1. Если мы в чате — проверяем новые сообщения для отображения
     if (document.getElementById('screen-chat-room').classList.contains('active')) {
       let query = db.from('messages').select('*').gt('id', lastMessageId).order('created_at', { ascending: true });
       if (currentChatId === 'global') query = query.is('chat_id', null);
@@ -362,7 +370,6 @@ function startPolling() {
       }
     }
 
-    // 2. Проверяем ВСЕ чаты на наличие новых сообщений (для значков "!")
     const lastReadGlobal = parseInt(localStorage.getItem('last_read_id_global') || 0);
     const { data: globalMsgs } = await db.from('messages').select('id').is('chat_id', null).order('created_at', { ascending: false }).limit(1);
     if (globalMsgs && globalMsgs.length > 0 && globalMsgs[0].id > lastReadGlobal) {
@@ -371,7 +378,6 @@ function startPolling() {
       document.getElementById('badge-global').style.display = 'none';
     }
 
-    // Личные чаты
     const chatItems = document.querySelectorAll('.chat-item.swipeable');
     for (let item of chatItems) {
       const chatId = item.dataset.chatId;
@@ -386,7 +392,7 @@ function startPolling() {
         if (badge) badge.style.display = 'none';
       }
     }
-  }, 2000); // Каждые 2 секунды
+  }, 2000);
 }
 
 // --- СВАЙП ДЛЯ ОТВЕТА ---
