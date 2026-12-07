@@ -107,7 +107,6 @@ async function loadChatList() {
       const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
       const partnerName = partnerProfile ? partnerProfile.username : partnerId;
 
-      // Проверка на дубликат (если такой чат уже есть на экране)
       if (document.querySelector(`[data-chat-id="${chat.id}"]`)) continue;
 
       const chatEl = document.createElement('div');
@@ -341,7 +340,6 @@ async function sendMessage() {
 
 // --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ И ЧАТЫ ---
 function subscribeToNewMessages() {
-  // 1. Подписка на сообщения
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
@@ -358,11 +356,10 @@ function subscribeToNewMessages() {
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 
-  // 2. Подписка на новые чаты (чтобы второй собеседник увидел чат сразу)
   db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
     const newChat = payload.new;
     if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) {
-      loadChatList(); // Перезагружаем список, если чат касается нас
+      loadChatList();
     }
   }).subscribe();
 }
@@ -404,7 +401,19 @@ function startPolling() {
         if (badge) badge.style.display = 'none';
       }
     }
-  }, 2000);
+
+    const { data: myChats } = await db.from('chats').select('id').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
+    if (myChats) {
+      let hasNew = false;
+      for (let chat of myChats) {
+        if (!document.querySelector(`[data-chat-id="${chat.id}"]`)) {
+          hasNew = true;
+          break;
+        }
+      }
+      if (hasNew) loadChatList();
+    }
+  }, 3000);
 }
 
 // --- СВАЙП ДЛЯ ОТВЕТА ---
