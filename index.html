@@ -12,23 +12,25 @@
     <div id="screen-chats" class="screen active">
       <div class="header">Чаты</div>
       <div class="chat-list" id="chat-list-container">
-        <!-- Общий чат (возвращаем старый вид) -->
         <div class="chat-item" onclick="openGlobalChat()">
           <div class="chat-avatar">💬</div>
           <div class="chat-info">
             <div class="chat-name">Общий чат</div>
             <div class="chat-preview">Кликни, чтобы открыть</div>
           </div>
+          <div class="unread-badge" id="badge-global" style="display: none;">!</div>
         </div>
       </div>
       <button id="new-chat-btn">Новый чат</button>
     </div>
 
     <div id="screen-chat-room" class="screen">
-      <!-- Убрал кнопку назад, вернул как было. Слева - имя, справа - сообщения -->
       <div class="header chat-header">
-        <span id="chat-title-name">Общий чат</span>
-        <span id="chat-title-count">0 сообщений</span>
+        <div class="title-row">
+          <span id="chat-title-name">Общий чат</span>
+          <span id="chat-title-count">0 сообщений</span>
+        </div>
+        <div class="status" id="chat-status"></div>
       </div>
       
       <div id="messages"></div>
