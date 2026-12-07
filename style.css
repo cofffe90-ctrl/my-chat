@@ -23,15 +23,14 @@ body { background-color: #f0f2f5; height: 100vh; overflow: hidden; }
 .chat-name { font-weight: bold; color: #333; }
 .chat-preview { color: #888; font-size: 0.9em; margin-top: 5px; }
 
-/* Кружок с "!" */
+/* Значок новых сообщений */
 .unread-badge {
-  display: none; /* Скрыт по умолчанию */
+  display: none;
   background: #007bff; color: white; width: 24px; height: 24px; border-radius: 50%;
-  align-items: center; justify-content: center;
-  font-weight: bold; font-size: 0.9em; margin-left: 10px; flex-shrink: 0;
-  animation: badgePop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Плавное появление */
+  align-items: center; justify-content: center; font-weight: bold; font-size: 0.9em; 
+  margin-left: 10px; flex-shrink: 0;
+  animation: badgePop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
-
 @keyframes badgePop {
   from { transform: scale(0); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
