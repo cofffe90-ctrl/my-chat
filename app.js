@@ -19,7 +19,7 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').style.display = 'none';
+    document.getElementById('color-picker').classList.remove('show');
     startSnow();
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
@@ -31,7 +31,7 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.add('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').style.display = 'none';
+    document.getElementById('color-picker').classList.remove('show');
   } else if (theme === 'personal') {
     const color = customColor || '#007bff';
     root.style.setProperty('--accent', color);
@@ -40,29 +40,29 @@ window.applyTheme = function(theme, customColor) {
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.add('active');
     document.getElementById('check-dark').classList.remove('active');
-    document.getElementById('color-picker').style.display = 'block';
+    document.getElementById('color-picker').classList.add('show');
   } else if (theme === 'dark') {
     document.body.classList.add('dark-theme');
     document.getElementById('check-winter').classList.remove('active');
     document.getElementById('check-day').classList.remove('active');
     document.getElementById('check-personal').classList.remove('active');
     document.getElementById('check-dark').classList.add('active');
-    document.getElementById('color-picker').style.display = 'none';
+    document.getElementById('color-picker').classList.remove('show');
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
 };
 
 window.startSnow = function() {
-  const count = 30;
+  const count = 8; // Меньше снежинок (по количеству)
   for (let i = 0; i < count; i++) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    snowflake.style.animationDuration = (Math.random() * 4 + 4) + 's';
+    snowflake.style.animationDuration = (Math.random() * 5 + 7) + 's'; // 7-12 сек
     snowflake.style.animationDelay = Math.random() * 5 + 's';
-    snowflake.style.fontSize = (Math.random() * 8 + 10) + 'px';
+    snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
 };
