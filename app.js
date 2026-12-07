@@ -85,19 +85,23 @@ async function updateChatStatus(partnerId) {
   }
 }
 
-// --- СПИСОК ЧАТОВ ---
+// --- СПИСОК ЧАТОВ (ПЛАВНОЕ ДОБАВЛЕНИЕ) ---
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
-  container.innerHTML = `
-    <div class="chat-item" onclick="openGlobalChat()">
-      <div class="chat-avatar">💬</div>
-      <div class="chat-info">
-        <div class="chat-name">Общий чат</div>
-        <div class="chat-preview">Кликни, чтобы открыть</div>
+  
+  // Очищаем только если это первый запуск (чтобы не ломать анимацию)
+  if (!document.getElementById('global-chat-item')) {
+    container.innerHTML = `
+      <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
+        <div class="chat-avatar">💬</div>
+        <div class="chat-info">
+          <div class="chat-name">Общий чат</div>
+          <div class="chat-preview">Кликни, чтобы открыть</div>
+        </div>
+        <div class="unread-badge" id="badge-global" style="display: none;">!</div>
       </div>
-      <div class="unread-badge" id="badge-global" style="display: none;">!</div>
-    </div>
-  `;
+    `;
+  }
 
   const { data } = await db.from('chats').select('*').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
   
@@ -107,26 +111,33 @@ async function loadChatList() {
       const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
       const partnerName = partnerProfile ? partnerProfile.username : partnerId;
 
-      if (document.querySelector(`[data-chat-id="${chat.id}"]`)) continue;
+      // Проверяем, есть ли уже этот чат на экране
+      let existingChatEl = document.querySelector(`[data-chat-id="${chat.id}"]`);
 
-      const chatEl = document.createElement('div');
-      chatEl.className = 'chat-item swipeable';
-      chatEl.dataset.chatId = chat.id;
-      chatEl.innerHTML = `
-        <div class="swipe-delete-bg">Удалить</div>
-        <div class="chat-content" onclick="openPersonalChat(${chat.id}, '${partnerName}', '${partnerId}')">
-          <div class="chat-avatar">👤</div>
-          <div class="chat-info">
-            <div class="chat-name">${partnerName}</div>
-            <div class="chat-preview">ID: ${partnerId}</div>
+      if (!existingChatEl) {
+        // Если нет — создаем новый элемент с анимацией
+        const chatEl = document.createElement('div');
+        chatEl.className = 'chat-item swipeable';
+        chatEl.dataset.chatId = chat.id;
+        chatEl.innerHTML = `
+          <div class="swipe-delete-bg">Удалить</div>
+          <div class="chat-content" onclick="openPersonalChat(${chat.id}, '${partnerName}', '${partnerId}')">
+            <div class="chat-avatar">👤</div>
+            <div class="chat-info">
+              <div class="chat-name">${partnerName}</div>
+              <div class="chat-preview">ID: ${partnerId}</div>
+            </div>
+            <div class="unread-badge" id="badge-${chat.id}" style="display: none;">!</div>
           </div>
-          <div class="unread-badge" id="badge-${chat.id}" style="display: none;">!</div>
-        </div>
-      `;
-      setupSwipeToDelete(chatEl, chat.id, container);
-      container.appendChild(chatEl);
-      
-      checkUnread(chat.id);
+        `;
+        setupSwipeToDelete(chatEl, chat.id, container);
+        container.appendChild(chatEl);
+        checkUnread(chat.id);
+      } else {
+        // Если есть — просто обновляем превью (например, если поменялся ник)
+        const nameEl = existingChatEl.querySelector('.chat-name');
+        if (nameEl && nameEl.innerText !== partnerName) nameEl.innerText = partnerName;
+      }
     }
   }
   checkUnread('global');
@@ -238,7 +249,7 @@ async function createNewChat() {
   await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id, sender_id: 'system' }]);
   alert(`Профиль найден! Чат с ${profile.username} создан.`);
   closeModal();
-  loadChatList(); 
+  loadChatList(); // Он добавит только новый чат
 }
 
 // --- СООБЩЕНИЯ ---
@@ -340,6 +351,7 @@ async function sendMessage() {
 
 // --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ И ЧАТЫ ---
 function subscribeToNewMessages() {
+  // 1. Подписка на сообщения
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
@@ -356,10 +368,24 @@ function subscribeToNewMessages() {
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 
+  // 2. Подписка на новые чаты
   db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
     const newChat = payload.new;
     if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) {
       loadChatList();
+    }
+  }).subscribe();
+
+  // 3. ПОДПИСКА НА УДАЛЕНИЕ ЧАТОВ (ЧТОБЫ У СОБЕСЕДНИКА ИСЧЕЗАЛ)
+  db.channel('public:chats:delete').on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chats' }, payload => {
+    const deletedChatId = payload.old.id;
+    // Находим элемент в списке и плавно удаляем его
+    const chatEl = document.querySelector(`[data-chat-id="${deletedChatId}"]`);
+    if (chatEl) {
+      chatEl.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+      chatEl.style.opacity = '0';
+      chatEl.style.transform = 'scale(0.9)';
+      setTimeout(() => chatEl.remove(), 300);
     }
   }).subscribe();
 }
@@ -402,6 +428,7 @@ function startPolling() {
       }
     }
 
+    // Проверка новых чатов (на случай, если Realtime не сработал)
     const { data: myChats } = await db.from('chats').select('id').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
     if (myChats) {
       let hasNew = false;
