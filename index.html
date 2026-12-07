@@ -71,10 +71,6 @@
             <div class="theme-checkbox" id="check-dark"></div>
           </div>
         </div>
-        
-        <div id="color-picker">
-          <input type="color" id="custom-color">
-        </div>
       </div>
     </div>
 
@@ -88,7 +84,8 @@
     </div>
   </div>
 
-  <div id="new-chat-modal">
+  <!-- Модалка для нового чата -->
+  <div id="new-chat-modal" class="modal-overlay">
     <div class="modal-content">
       <h3>Новый чат</h3>
       <p>Введите ID друга (4 цифры)</p>
@@ -96,6 +93,17 @@
       <div class="modal-buttons">
         <button onclick="closeModal()" class="btn-cancel">Отмена</button>
         <button onclick="createNewChat()" class="btn-create">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка для палитры (скрыта по умолчанию) -->
+  <div id="color-picker-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h3>Выберите цвет</h3>
+      <input type="color" id="custom-color">
+      <div class="modal-buttons">
+        <button onclick="closeColorPicker()" class="btn-create">Готово</button>
       </div>
     </div>
   </div>
