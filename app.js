@@ -55,7 +55,7 @@ async function openGlobalChat() {
   document.getElementById('chat-status').innerText = ''; 
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
-  await markChatAsRead('global'); // Ждем, пока прочитается
+  await markChatAsRead('global');
   await loadMessages();
 }
 
@@ -64,7 +64,7 @@ async function openPersonalChat(chatId, partnerName, partnerId) {
   document.getElementById('chat-title-name').innerText = partnerName;
   document.getElementById('screen-chats').classList.remove('active');
   document.getElementById('screen-chat-room').classList.add('active');
-  await markChatAsRead(chatId); // Ждем
+  await markChatAsRead(chatId);
   await loadMessages();
   updateChatStatus(partnerId);
   setInterval(() => updateChatStatus(partnerId), 30000);
@@ -130,9 +130,7 @@ async function loadChatList() {
   checkUnread('global');
 }
 
-// ПРОВЕРКА НЕПРОЧИТАННЫХ (исправленная)
 async function checkUnread(chatId) {
-  // Получаем ID последнего сообщения в чате
   let query = db.from('messages').select('id').order('created_at', { ascending: false }).limit(1);
   if (chatId === 'global') query = query.is('chat_id', null);
   else query = query.eq('chat_id', chatId);
@@ -140,7 +138,6 @@ async function checkUnread(chatId) {
   const { data } = await query;
   if (data && data.length > 0) {
     const lastMsgId = data[0].id;
-    // Получаем ID, который мы запомнили как прочитанный (по умолчанию 0)
     const lastReadId = parseInt(localStorage.getItem(`last_read_id_${chatId}`) || 0);
     
     if (lastMsgId > lastReadId) {
@@ -157,16 +154,13 @@ function showUnreadBadge(chatId) {
   }
 }
 
-// ПОМЕТКА ПРОЧИТАННЫМ (исправленная)
 async function markChatAsRead(chatId) {
-  // Получаем ID последнего сообщения
   let query = db.from('messages').select('id').order('created_at', { ascending: false }).limit(1);
   if (chatId === 'global') query = query.is('chat_id', null);
   else query = query.eq('chat_id', chatId);
   
   const { data } = await query;
   if (data && data.length > 0) {
-    // Сохраняем ID сообщения, а не время
     localStorage.setItem(`last_read_id_${chatId}`, data[0].id);
   }
   const badge = document.getElementById(`badge-${chatId}`);
@@ -332,20 +326,24 @@ async function sendMessage() {
   sendBtn.disabled = false;
 }
 
+// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ (ИСПРАВЛЕНА) ---
 function subscribeToNewMessages() {
   db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
     const newMsg = payload.new;
     const msgChatId = newMsg.chat_id || 'global'; 
     
+    // Если сообщение в текущем чате и мы на экране чата — показываем сразу
     if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
       addMessageToScreen(newMsg);
       if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
       markChatAsRead(msgChatId); 
     } else {
+      // Иначе — показываем "!" (если это не наше сообщение)
       if (newMsg.sender_id !== myProfile.id && newMsg.username !== myProfile.name) {
         showUnreadBadge(msgChatId);
       }
     }
+    // Обновляем список чатов (чтобы подтянуть превью)
     if (newMsg.chat_id) loadChatList(); 
   }).subscribe();
 }
@@ -390,10 +388,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) docu
 
 // --- ЗАПУСК ---
 window.onload = () => {
-  // Очищаем старые ключи от предыдущей версии (чтобы не мешали)
-  localStorage.removeItem('last_read_global');
-  localStorage.removeItem('last_read_1'); // и т.д., если были
-  // Можно просто очистить всё, что начинается с last_read_, но для простоты:
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
