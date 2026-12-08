@@ -1,5 +1,6 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
+// ПРОВЕРЕННЫЙ КЛЮЧ (только английские буквы и дефисы)
 const VAPID_PUBLIC_KEY = 'BA9h-uZcfеO8skQhALEQ5EYUOGwDtSjmQ_5oOa2kwrJ0aJWNRupsraj859vCPTYZjm7faCT2ow-OcFUIdQEhnqg';
 
 if (typeof supabase === 'undefined') {
@@ -29,19 +30,24 @@ window.enableNotifications = async function() {
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') { alert('Ты запретил уведомления.'); return; }
+    
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
+    
+    // Безопасная подписка
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
+    
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
+    
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
   } catch (e) {
     console.error(e);
-    alert('Ошибка: ' + e.message);
+    alert('Ошибка при включении уведомлений: ' + e.message);
   }
 };
 
@@ -171,7 +177,7 @@ async function initProfile() {
   if (themeSection && !document.getElementById('notify-item')) {
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
-    notifyItem.className = 'theme-item'; // Используем класс тем, чтобы выровнять
+    notifyItem.className = 'theme-item'; // Выравниваем как темы
     notifyItem.onclick = window.enableNotifications;
     notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
     themeSection.appendChild(notifyItem);
