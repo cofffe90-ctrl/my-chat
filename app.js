@@ -1,8 +1,6 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
-
-// Этот ключ сгенерирован надежной библиотекой web-push (все символы строго английские)
-const VAPID_PUBLIC_KEY = 'BG8sO6t0I4aX9vZ3mJ7kL1nQ5wR2pY6uT8oP4aS9dF0gH2jK4lZ8xC1vB3nM6qW7eR5tY9uI1oP';
+const VAPID_PUBLIC_KEY = 'BG5s4eVmqJ6h_Zd5GS6ijvOlFkPqNPN-EUomCr1XnUwkc9MCPXsDNW_TfDmXeBcxc12X5fzPwrXFDNnIP_An3U4';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
@@ -16,10 +14,8 @@ let statusInterval = null;
 
 // ================= УВЕДОМЛЕНИЯ =================
 function urlBase64ToUint8Array(base64String) {
-  // Убираем префиксы и невидимые символы, если они вдруг есть
-  let cleanKey = base64String.replace(/[^A-Za-z0-9\-_]/g, '');
-  const padding = '='.repeat((4 - cleanKey.length % 4) % 4);
-  const base64 = (cleanKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
@@ -37,12 +33,12 @@ window.enableNotifications = async function() {
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
-    // Явно создаем Uint8Array перед передачей
-    const serverKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    // Берем ключ напрямую, без конвертаций
+    const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: serverKey
+      applicationServerKey: applicationServerKey
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
