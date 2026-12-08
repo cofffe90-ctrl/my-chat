@@ -3,7 +3,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const VAPID_PUBLIC_KEY = 'BH6fkK-6eCAlcsv9XUnw1q3GW_H2wHXSINMmtRdk0BfDiIsUZC5nb69cHhwmTuKvR1SuED9WtUI9F7UxVAobWVQ';
 
 if (typeof supabase === 'undefined') {
-  console.error('❌ Supabase library not loaded! Add <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> before app.js');
+  console.error('❌ Supabase не загружен! Добавь <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> перед app.js');
 }
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -12,7 +12,7 @@ let currentChatId = 'global';
 let lastMessageId = 0;
 let statusInterval = null;
 
-// --- УВЕДОМЛЕНИЯ ---
+// ================= УВЕДОМЛЕНИЯ =================
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -51,7 +51,7 @@ window.enableNotifications = async function() {
   }
 };
 
-// --- ОФОРМЛЕНИЕ ---
+// ================= ОФОРМЛЕНИЕ =================
 window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
@@ -132,7 +132,6 @@ window.closeColorPicker = function() {
   if (modal) modal.classList.remove('show');
 };
 
-// Безопасное подключение палитры
 const customColorEl = document.getElementById('custom-color');
 if (customColorEl) {
   customColorEl.addEventListener('input', (e) => {
@@ -172,7 +171,7 @@ if (customColorEl) {
   }
 })();
 
-// --- ПРОФИЛЬ ---
+// ================= ПРОФИЛЬ =================
 async function initProfile() {
   if (!myProfile) {
     const randomId = Math.floor(1000 + Math.random() * 9000).toString();
@@ -247,7 +246,7 @@ if (saveNameBtn) {
   });
 }
 
-// --- НАВИГАЦИЯ ---
+// ================= НАВИГАЦИЯ =================
 window.switchTab = function(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
   const chatsScreen = document.getElementById('screen-chats');
@@ -311,7 +310,7 @@ async function updateChatStatus(partnerId) {
   }
 }
 
-// --- СПИСОК ЧАТОВ ---
+// ================= СПИСОК ЧАТОВ =================
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
   if (!container) return;
@@ -407,7 +406,7 @@ async function markChatAsRead(chatId) {
   }
 }
 
-// --- СВАЙП ДЛЯ УДАЛЕНИЯ ---
+// ================= СВАЙП ДЛЯ УДАЛЕНИЯ =================
 function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false, hasMoved = false;
   const content = el.querySelector('.chat-content');
@@ -452,7 +451,7 @@ function setupSwipeToDelete(el, chatId, container) {
   });
 }
 
-// --- МОДАЛЬНОЕ ОКНО ---
+// ================= МОДАЛЬНОЕ ОКНО =================
 const modal = document.getElementById('new-chat-modal');
 const newChatBtn = document.getElementById('new-chat-btn');
 if (newChatBtn) {
@@ -492,7 +491,7 @@ window.createNewChat = async function() {
   }
 };
 
-// --- СООБЩЕНИЯ ---
+// ================= СООБЩЕНИЯ =================
 const messagesDiv = document.getElementById('messages');
 const messageInput = document.getElementById('message-input');
 const sendBtn = document.getElementById('send-btn');
@@ -613,7 +612,7 @@ async function sendMessage() {
   if (sendBtn) sendBtn.disabled = false;
 }
 
-// --- ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ ---
+// ================= ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ =================
 function subscribeToNewMessages() {
   try {
     db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
@@ -687,4 +686,91 @@ function startPolling() {
         const badge = document.getElementById(`badge-${chatId}`);
         if (badge) {
           if (msgs && msgs.length > 0 && msgs[0].id > lastRead) badge.style.display = 'flex';
-          else badge.style
+          else badge.style.display = 'none';
+        }
+      }
+
+      const { data: myChats } = await db.from('chats').select('id').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
+      if (myChats) {
+        let hasNew = false;
+        for (let chat of myChats) {
+          if (!document.querySelector(`[data-chat-id="${chat.id}"]`)) {
+            hasNew = true;
+            break;
+          }
+        }
+        if (hasNew) loadChatList();
+      }
+    } catch (e) {
+      console.error('polling:', e);
+    }
+  }, 3000);
+}
+
+// ================= СВАЙП ДЛЯ ОТВЕТА =================
+let touchStartX = 0;
+let currentSwipeElement = null;
+
+function handleTouchStart(e) {
+  touchStartX = e.changedTouches[0].screenX;
+  currentSwipeElement = e.target.closest('.message');
+  if (currentSwipeElement) currentSwipeElement.style.transition = 'none';
+}
+function handleTouchMove(e) {
+  if (!currentSwipeElement) return;
+  const deltaX = e.changedTouches[0].screenX - touchStartX;
+  if (deltaX < 0 && deltaX > -80) currentSwipeElement.style.transform = `translateX(${deltaX}px)`;
+}
+function handleTouchEnd(e) {
+  if (!currentSwipeElement) return;
+  const deltaX = e.changedTouches[0].screenX - touchStartX;
+  currentSwipeElement.style.transition = 'transform 0.2s ease';
+  currentSwipeElement.style.transform = 'translateX(0)';
+  if (deltaX < -50) {
+    const senderEl = currentSwipeElement.querySelector('.sender');
+    const sender = senderEl ? senderEl.innerText : 'Кто-то';
+    const content = currentSwipeElement.innerText.replace(sender, '').trim();
+    setReply({ username: sender, content: content });
+  }
+  currentSwipeElement = null;
+}
+
+function setReply(msg) {
+  replyTo = msg;
+  const box = document.getElementById('reply-box');
+  const nameEl = document.getElementById('reply-name');
+  const textEl = document.getElementById('reply-text');
+  if (box) box.style.display = 'flex';
+  if (nameEl) nameEl.innerText = msg.username;
+  if (textEl) textEl.innerText = msg.content;
+  if (messageInput) messageInput.focus();
+}
+window.cancelReply = function() {
+  replyTo = null;
+  const box = document.getElementById('reply-box');
+  if (box) box.style.display = 'none';
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) document.title = 'AirNet';
+});
+
+// ================= ЗАПУСК =================
+window.onload = () => {
+  // Чистим старые ключи
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
+      localStorage.removeItem(key);
+    }
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
+  }
+
+  // Кнопка отправки — вешаем СРАЗУ, не ждём initProfile
+  if (sendBtn) sendBtn.addEventListener('click', sendMessage);
+  if (messageInput) {
+    messageInput.addEventListener('keypress', (e) => {
+      if (
