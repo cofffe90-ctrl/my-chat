@@ -1,10 +1,11 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
-const VAPID_PUBLIC_KEY = 'BH6fkK-6eCAlcsv9XUnw1q3GW_H2wHXSINMmtRdk0BfDiIsUZC5nb69cHhwmTuKvR1SuED9WtUI9F7UxVAobWVQ';
+const VAPID_PUBLIC_KEY = 'BMhJDaKomNO1INGh1gcro_MN3Oko1DqAjay4itRQjWHsAahmLS9r13HmWwYW7x8SXxScPTKOmVU6HnWVLо7VxqI';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
 }
+
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
@@ -21,21 +22,30 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 window.enableNotifications = async function() {
-  if (!myProfile) { alert('Профиль ещё не загружен.'); return; }
+  if (!myProfile) { 
+    alert('Профиль ещё не загружен. Подожди секунду.'); 
+    return; 
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     alert('Твой браузер не поддерживает уведомления.');
     return;
   }
   try {
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { alert('Ты запретил уведомления.'); return; }
+    if (permission !== 'granted') { 
+      alert('Ты запретил уведомления.'); 
+      return; 
+    }
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
-    await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
+    await db.from('push_subscriptions').insert([{ 
+      user_id: myProfile.id, 
+      subscription: subscription.toJSON() 
+    }]);
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
@@ -50,33 +60,43 @@ window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
+  
   const setActive = (id, active) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', active);
   };
+
   if (theme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
     root.style.setProperty('--accent-light', '#e0f2fe');
-    setActive('check-winter', true); setActive('check-day', false);
-    setActive('check-personal', false); setActive('check-dark', false);
+    setActive('check-winter', true); 
+    setActive('check-day', false);
+    setActive('check-personal', false); 
+    setActive('check-dark', false);
     startSnow(30);
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const color = dayColors[new Date().getDate() % dayColors.length];
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false); setActive('check-day', true);
-    setActive('check-personal', false); setActive('check-dark', false);
+    setActive('check-winter', false); 
+    setActive('check-day', true);
+    setActive('check-personal', false); 
+    setActive('check-dark', false);
   } else if (theme === 'personal') {
     const color = customColor || '#007bff';
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false); setActive('check-day', false);
-    setActive('check-personal', true); setActive('check-dark', false);
+    setActive('check-winter', false); 
+    setActive('check-day', false);
+    setActive('check-personal', true); 
+    setActive('check-dark', false);
   } else if (theme === 'dark') {
     document.body.classList.add('dark-theme');
-    setActive('check-winter', false); setActive('check-day', false);
-    setActive('check-personal', false); setActive('check-dark', true);
+    setActive('check-winter', false); 
+    setActive('check-day', false);
+    setActive('check-personal', false); 
+    setActive('check-dark', true);
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
@@ -218,7 +238,6 @@ if (saveNameBtn) {
     if (currentChatId) loadMessages();
   });
 }
-
 // ================= НАВИГАЦИЯ =================
 window.switchTab = function(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
@@ -660,7 +679,6 @@ window.onload = () => {
     navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
   }
 
-  // Кнопка отправки — вешаем сразу, не ждём initProfile
   if (sendBtn) sendBtn.addEventListener('click', sendMessage);
   if (messageInput) {
     messageInput.addEventListener('keypress', (e) => {
@@ -676,7 +694,6 @@ window.onload = () => {
     startPolling();
   }).catch(err => {
     console.error('initProfile failed:', err);
-    // Всё равно показываем интерфейс
     loadChatList();
     document.getElementById('screen-chats').classList.add('active');
     document.getElementById('bottom-nav').style.display = 'flex';
