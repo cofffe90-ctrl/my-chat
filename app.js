@@ -1,9 +1,5 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
-
-if (typeof supabase === 'undefined') {
-  console.error('❌ Supabase не загружен!');
-}
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ ДЛЯ УВЕДОМЛЕНИЙ
@@ -13,11 +9,12 @@ let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
 let statusInterval = null;
+let replyTo = null;
+let messageCount = 0;
 
 // ================= УВЕДОМЛЕНИЯ (ВКЛ/ВЫКЛ ОДНОЙ КНОПКОЙ) =================
 window.toggleNotifications = async function() {
   if (!myProfile) { alert('Профиль ещё не загружен. Подожди секунду.'); return; }
-  
   const checkBox = document.getElementById('check-notify');
   
   try {
@@ -312,22 +309,23 @@ async function updateChatStatus(partnerId) {
   } catch (e) { console.error('updateChatStatus:', e); }
 }
 
-// ================= СПИСОК ЧАТОВ =================
+// ================= СПИСОК ЧАТОВ (ПОЛНАЯ ПЕРЕЗАГРУЗКА) =================
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
   if (!container) return;
-  if (!document.getElementById('global-chat-item')) {
-    container.innerHTML = `
-      <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
-        <div class="chat-avatar">💬</div>
-        <div class="chat-info">
-          <div class="chat-name">Общий чат</div>
-          <div class="chat-preview">Кликни, чтобы открыть</div>
-        </div>
-        <div class="unread-badge" id="badge-global" style="display: none;">!</div>
+
+  // Очищаем весь список перед обновлением, чтобы удалить лишнее
+  container.innerHTML = `
+    <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
+      <div class="chat-avatar">💬</div>
+      <div class="chat-info">
+        <div class="chat-name">Общий чат</div>
+        <div class="chat-preview">Кликни, чтобы открыть</div>
       </div>
-    `;
-  }
+      <div class="unread-badge" id="badge-global" style="display: none;">!</div>
+    </div>
+  `;
+
   try {
     const { data } = await db.from('chats').select('*').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
     if (data) {
@@ -335,29 +333,24 @@ async function loadChatList() {
         const partnerId = chat.user1_id === myProfile.id ? chat.user2_id : chat.user1_id;
         const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
         const partnerName = partnerProfile ? partnerProfile.username : partnerId;
-        let existingChatEl = document.querySelector(`[data-chat-id="${chat.id}"]`);
-        if (!existingChatEl) {
-          const chatEl = document.createElement('div');
-          chatEl.className = 'chat-item swipeable';
-          chatEl.dataset.chatId = chat.id;
-          chatEl.innerHTML = `
-            <div class="swipe-delete-bg">Удалить</div>
-            <div class="chat-content" onclick="openPersonalChat(${chat.id}, '${partnerName}', '${partnerId}')">
-              <div class="chat-avatar">👤</div>
-              <div class="chat-info">
-                <div class="chat-name">${partnerName}</div>
-                <div class="chat-preview">ID: ${partnerId}</div>
-              </div>
-              <div class="unread-badge" id="badge-${chat.id}" style="display: none;">!</div>
+        
+        const chatEl = document.createElement('div');
+        chatEl.className = 'chat-item swipeable';
+        chatEl.dataset.chatId = chat.id;
+        chatEl.innerHTML = `
+          <div class="swipe-delete-bg">Удалить</div>
+          <div class="chat-content" onclick="openPersonalChat(${chat.id}, '${partnerName}', '${partnerId}')">
+            <div class="chat-avatar">👤</div>
+            <div class="chat-info">
+              <div class="chat-name">${partnerName}</div>
+              <div class="chat-preview">ID: ${partnerId}</div>
             </div>
-          `;
-          setupSwipeToDelete(chatEl, chat.id, container);
-          container.appendChild(chatEl);
-          checkUnread(chat.id);
-        } else {
-          const nameEl = existingChatEl.querySelector('.chat-name');
-          if (nameEl && nameEl.innerText !== partnerName) nameEl.innerText = partnerName;
-        }
+            <div class="unread-badge" id="badge-${chat.id}" style="display: none;">!</div>
+          </div>
+        `;
+        setupSwipeToDelete(chatEl, chat.id, container);
+        container.appendChild(chatEl);
+        checkUnread(chat.id);
       }
     }
     checkUnread('global');
@@ -379,11 +372,6 @@ async function checkUnread(chatId) {
       }
     }
   } catch (e) { console.error('checkUnread:', e); }
-}
-
-function showUnreadBadge(chatId) {
-  const badge = document.getElementById(`badge-${chatId}`);
-  if (badge && badge.style.display === 'none') badge.style.display = 'flex';
 }
 
 async function markChatAsRead(chatId) {
@@ -482,8 +470,6 @@ const messagesDiv = document.getElementById('messages');
 const messageInput = document.getElementById('message-input');
 const sendBtn = document.getElementById('send-btn');
 const chatTitleCount = document.getElementById('chat-title-count');
-let replyTo = null;
-let messageCount = 0;
 
 function getPlural(num, forms) {
   let n = Math.abs(num) % 100;
@@ -531,9 +517,7 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.innerText = msg.content;
   } else {
     msgElement.classList.add('message');
-    // ИСПРАВЛЕНИЕ: Сравниваем по sender_id, а не по имени!
     if (msg.sender_id === myProfile.id) msgElement.classList.add('own');
-    
     msgElement.addEventListener('touchstart', handleTouchStart, { passive: true });
     msgElement.addEventListener('touchmove', handleTouchMove, { passive: true });
     msgElement.addEventListener('touchend', handleTouchEnd, { passive: true });
@@ -589,27 +573,29 @@ async function sendMessage() {
   if (sendBtn) sendBtn.disabled = false;
 }
 
-// ================= ПОДПИСКА =================
+// ================= ПОДПИСКА НА ВСЕ ИЗМЕНЕНИЯ =================
 function subscribeToNewMessages() {
   try {
-    db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-      const newMsg = payload.new;
-      const msgChatId = newMsg.chat_id || 'global';
-      if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
-        addMessageToScreen(newMsg, true);
-        if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
-        markChatAsRead(msgChatId);
-      } else {
-        if (newMsg.sender_id !== myProfile.id) {
-          showUnreadBadge(msgChatId);
+    db.channel('public:messages').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, payload => {
+      if (payload.eventType === 'INSERT') {
+        const newMsg = payload.new;
+        const msgChatId = newMsg.chat_id || 'global';
+        if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
+          addMessageToScreen(newMsg, true);
+          if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
+          markChatAsRead(msgChatId);
+        } else if (newMsg.sender_id !== myProfile.id) {
+          const b = document.getElementById(`badge-${msgChatId}`); if (b) b.style.display = 'flex';
         }
       }
-      if (newMsg.chat_id) loadChatList();
+      // Обновляем главный экран при любом изменении
+      if (!document.getElementById('screen-chat-room').classList.contains('active')) {
+        loadChatList();
+      }
     }).subscribe();
 
-    db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
-      const newChat = payload.new;
-      if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) loadChatList();
+    db.channel('public:chats').on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, payload => {
+      loadChatList(); // Мгновенно обновляем при создании/удалении
     }).subscribe();
   } catch (e) { console.error('subscribeToNewMessages:', e); }
 }
