@@ -1,6 +1,7 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
-// ПРОВЕРЕННЫЙ КЛЮЧ (только английские буквы и дефисы)
+
+// Твой ключ. Теперь код сам вырежет из него любые случайные русские буквы или пробелы.
 const VAPID_PUBLIC_KEY = 'BA9h-uZcfеO8skQhALEQ5EYUOGwDtSjmQ_5oOa2kwrJ0aJWNRupsraj859vCPTYZjm7faCT2ow-OcFUIdQEhnqg';
 
 if (typeof supabase === 'undefined') {
@@ -14,9 +15,11 @@ let lastMessageId = 0;
 let statusInterval = null;
 
 // ================= УВЕДОМЛЕНИЯ =================
+// Эта функция теперь очищает ключ от любых лишних символов перед отправкой
 function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const cleaned = base64String.replace(/[^A-Za-z0-9\-_]/g, ''); // Оставляем только латиницу, цифры, - и _
+  const padding = '='.repeat((4 - cleaned.length % 4) % 4);
+  const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
@@ -34,10 +37,10 @@ window.enableNotifications = async function() {
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
-    // Безопасная подписка
+    const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      applicationServerKey: applicationServerKey
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
@@ -177,7 +180,7 @@ async function initProfile() {
   if (themeSection && !document.getElementById('notify-item')) {
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
-    notifyItem.className = 'theme-item'; // Выравниваем как темы
+    notifyItem.className = 'theme-item';
     notifyItem.onclick = window.enableNotifications;
     notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
     themeSection.appendChild(notifyItem);
