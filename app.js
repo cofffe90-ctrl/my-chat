@@ -164,9 +164,13 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
   
-  // Добавляем пункт уведомлений с галочкой
+  // Добавляем разделитель и пункт уведомлений с галочкой
   const themeSection = document.querySelector('.theme-section');
   if (themeSection && !document.getElementById('notify-item')) {
+    const divider = document.createElement('div');
+    divider.className = 'divider';
+    themeSection.parentNode.insertBefore(divider, themeSection.nextSibling);
+
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
     notifyItem.className = 'theme-item';
@@ -175,7 +179,7 @@ async function initProfile() {
       <span>Уведомления</span>
       <div class="theme-checkbox" id="check-notify"></div>
     `;
-    themeSection.parentNode.insertBefore(notifyItem, themeSection.nextSibling);
+    themeSection.parentNode.insertBefore(notifyItem, divider.nextSibling);
   }
 
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
