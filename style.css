@@ -209,3 +209,24 @@ body.dark-theme .reply-quote { border-left-color: #888; }
   border-top: 1px solid var(--border);
   padding-top: 15px;
 }
+/* ========================================= */
+/* ВЫРАВНИВАНИЕ УВЕДОМЛЕНИЙ В ОДНУ СТРОКУ */
+/* ========================================= */
+#notify-item {
+  margin-top: 15px;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+
+#notify-item span {
+  color: var(--text);
+  font-size: 1em;
+}
+
+#notify-item .theme-checkbox {
+  margin: 0;
+}
