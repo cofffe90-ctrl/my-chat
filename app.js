@@ -1,6 +1,6 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
-const VAPID_PUBLIC_KEY = 'BMhJDaKomNO1INGh1gcro_MN3Oko1DqAjay4itRQjWHsAahmLS9r13HmWwYW7x8SXxScPTKOmVU6HnWVLо7VxqI';
+const VAPID_PUBLIC_KEY = 'BCIRadEpVKVzDnbMuolGijJ11sFFDgw2D4sKyafkIS1d8PFcYVQ3bzlIhVq_FkVA6xKBxpx9zVvRcaZkQl6K-Qs';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
