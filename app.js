@@ -1,56 +1,60 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
-if (typeof supabase === 'undefined') {
-  console.error('❌ Supabase не загружен!');
-}
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ ДЛЯ УВЕДОМЛЕНИЙ
+const VAPID_PUBLIC_KEY = 'BFa4wE4jUUQh-pa9JgMeNJOTxo_hLyOVB_imam-803PdGBlDm9S6VFL_sQ4yCs7E7avKYXpOLI-HgsP2FSqO1zI';
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
 let statusInterval = null;
 
-// ================= УВЕДОМЛЕНИЯ (БЕЗ КЛЮЧЕЙ И ОШИБОК) =================
+// ================= УВЕДОМЛЕНИЯ (PUSH) =================
 window.enableNotifications = async function() {
   if (!myProfile) { alert('Профиль ещё не загружен. Подожди секунду.'); return; }
-  
+
   try {
-    // 1. Просим разрешение (то самое окно, которое было)
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') { 
       alert('Ты запретил уведомления. Разреши их в настройках браузера.'); 
       return; 
     }
-    
-    // 2. Регистрируем Service Worker
+
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
-    
-    // 3. Делаем "заглушку" подписки. 
-    // Мы не вызываем pushManager.subscribe (именно там браузер ругался на ключ).
-    // Мы просто сохраняем факт подписки в базу, чтобы кнопка загорелась.
-    const fakeSub = {
-      endpoint: 'local',
-      keys: { p256dh: 'local', auth: 'local' }
-    };
-    
+
+    // Подписка на Push
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+
+    // Сохраняем подписку в базу
     await db.from('push_subscriptions').insert([{ 
-      user_id: myProfile.id, 
-      subscription: fakeSub 
+      user_short_id: myProfile.id, 
+      subscription: subscription 
     }]);
-    
+
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
-    alert('Уведомления успешно включены!');
+    alert('Уведомления включены! Теперь они придут даже при закрытой вкладке.');
     
   } catch (e) {
     console.error(e);
-    alert('Ошибка: ' + e.message);
+    alert('Ошибка подписки: ' + e.message);
   }
 };
 
-// ================= ОФОРМЛЕНИЕ =================
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
+}
+
+// ================= ОФОРМЛЕНИЕ (ТЕМЫ) =================
 window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
@@ -93,10 +97,8 @@ window.startSnow = function(count) {
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    const duration = Math.random() * 5 + 5;
-    snowflake.style.animationDuration = duration + 's';
-    const delay = Math.random() * 10;
-    snowflake.style.animationDelay = delay + 's';
+    snowflake.style.animationDuration = (Math.random() * 5 + 5) + 's';
+    snowflake.style.animationDelay = (Math.random() * 10) + 's';
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
@@ -109,11 +111,9 @@ window.setTheme = function(theme) {
 
 window.openColorPicker = function() {
   const modal = document.getElementById('color-picker-modal');
-  if (!modal) return;
-  modal.classList.add('show');
-  const currentColor = localStorage.getItem('airnet_custom_color') || '#007bff';
+  if (modal) modal.classList.add('show');
   const input = document.getElementById('custom-color');
-  if (input) input.value = currentColor;
+  if (input) input.value = localStorage.getItem('airnet_custom_color') || '#007bff';
 };
 
 window.closeColorPicker = function() {
@@ -134,27 +134,20 @@ if (customColorEl) {
   const savedTheme = localStorage.getItem('airnet_theme') || 'personal';
   const savedColor = localStorage.getItem('airnet_custom_color') || '#007bff';
   const root = document.documentElement;
-  const setActive = (id, active) => {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle('active', active);
-  };
+  const setActive = (id, active) => { const el = document.getElementById(id); if (el) el.classList.toggle('active', active); };
   if (savedTheme === 'winter') {
-    root.style.setProperty('--accent', '#a0d8ef');
-    root.style.setProperty('--accent-light', '#e0f2fe');
+    root.style.setProperty('--accent', '#a0d8ef'); root.style.setProperty('--accent-light', '#e0f2fe');
     setActive('check-winter', true); startSnow(30);
   } else if (savedTheme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const color = dayColors[new Date().getDate() % dayColors.length];
-    root.style.setProperty('--accent', color);
-    root.style.setProperty('--accent-light', color + '33');
+    root.style.setProperty('--accent', color); root.style.setProperty('--accent-light', color + '33');
     setActive('check-day', true);
   } else if (savedTheme === 'personal') {
-    root.style.setProperty('--accent', savedColor);
-    root.style.setProperty('--accent-light', savedColor + '33');
+    root.style.setProperty('--accent', savedColor); root.style.setProperty('--accent-light', savedColor + '33');
     setActive('check-personal', true);
   } else if (savedTheme === 'dark') {
-    document.body.classList.add('dark-theme');
-    setActive('check-dark', true);
+    document.body.classList.add('dark-theme'); setActive('check-dark', true);
   }
 })();
 
@@ -551,11 +544,9 @@ async function sendMessage() {
       if (data.id > lastMessageId) lastMessageId = data.id;
     } else {
       alert('Ошибка отправки: ' + (error ? error.message : 'Неизвестно'));
-      console.error('sendMessage error:', error);
     }
   } catch (e) {
     console.error('sendMessage:', e);
-    alert('Ошибка отправки: ' + e.message);
   }
   if (sendBtn) sendBtn.disabled = false;
 }
@@ -567,7 +558,7 @@ function subscribeToNewMessages() {
       const newMsg = payload.new;
       const msgChatId = newMsg.chat_id || 'global';
       if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
-        addMessageToScreen(newMsg);
+        addMessageToScreen(newMsg, true);
         if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
         markChatAsRead(msgChatId);
       } else {
@@ -594,7 +585,7 @@ function startPolling() {
         const { data } = await query;
         if (data && data.length > 0) {
           data.forEach(msg => {
-            addMessageToScreen(msg);
+            addMessageToScreen(msg, true);
             if (msg.id > lastMessageId) lastMessageId = msg.id;
           });
         }
@@ -652,12 +643,6 @@ document.addEventListener('visibilitychange', () => {
 
 // ================= ЗАПУСК =================
 window.onload = () => {
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
-      localStorage.removeItem(key);
-    }
-  }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
   }
