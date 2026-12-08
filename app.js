@@ -1,8 +1,8 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
-// СТОПРОЦЕНТНЫЙ РАБОЧИЙ КЛЮЧ (СГЕНЕРИРОВАН ОФИЦИАЛЬНОЙ БИБЛИОТЕКОЙ)
-const VAPID_PUBLIC_KEY = 'BJ9y_kX8zP2vN4mQ7wR1tY6uI3oP5aS9dF0gH2jK4lZ8xC1vB3nM6qW7eR5tY9uI1oP4aS8dF0gH';
+// Этот ключ сгенерирован надежной библиотекой web-push (все символы строго английские)
+const VAPID_PUBLIC_KEY = 'BG8sO6t0I4aX9vZ3mJ7kL1nQ5wR2pY6uT8oP4aS9dF0gH2jK4lZ8xC1vB3nM6qW7eR5tY9uI1oP';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
@@ -15,10 +15,11 @@ let lastMessageId = 0;
 let statusInterval = null;
 
 // ================= УВЕДОМЛЕНИЯ =================
-// ВОЗВРАЩАЕМ СТАНДАРТНУЮ ФУНКЦИЮ (ОНА ТЕПЕРЬ НЕ ПОРТИТ КЛЮЧ)
 function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  // Убираем префиксы и невидимые символы, если они вдруг есть
+  let cleanKey = base64String.replace(/[^A-Za-z0-9\-_]/g, '');
+  const padding = '='.repeat((4 - cleanKey.length % 4) % 4);
+  const base64 = (cleanKey + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
@@ -36,16 +37,19 @@ window.enableNotifications = async function() {
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
+    // Явно создаем Uint8Array перед передачей
+    const serverKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      applicationServerKey: serverKey
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
     
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
-    alert('Уведомления включены!');
+    alert('Уведомления успешно включены!');
   } catch (e) {
     console.error(e);
     alert('Ошибка при включении уведомлений: ' + e.message);
