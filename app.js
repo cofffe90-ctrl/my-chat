@@ -3,7 +3,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const VAPID_PUBLIC_KEY = 'BH6fkK-6eCAlcsv9XUnw1q3GW_H2wHXSINMmtRdk0BfDiIsUZC5nb69cHhwmTuKvR1SuED9WtUI9F7UxVAobWVQ';
 
 if (typeof supabase === 'undefined') {
-  console.error('❌ Supabase не загружен! Добавь <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> перед app.js');
+  console.error('❌ Supabase не загружен!');
 }
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -21,27 +21,21 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 window.enableNotifications = async function() {
-  if (!myProfile) { alert('Профиль ещё не загружен. Подожди секунду.'); return; }
+  if (!myProfile) { alert('Профиль ещё не загружен.'); return; }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     alert('Твой браузер не поддерживает уведомления.');
     return;
   }
   try {
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      alert('Ты запретил уведомления. Разреши их в настройках сайта.');
-      return;
-    }
+    if (permission !== 'granted') { alert('Ты запретил уведомления.'); return; }
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
-    await db.from('push_subscriptions').insert([{
-      user_id: myProfile.id,
-      subscription: subscription.toJSON()
-    }]);
+    await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
@@ -56,43 +50,33 @@ window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
-
   const setActive = (id, active) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', active);
   };
-
   if (theme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
     root.style.setProperty('--accent-light', '#e0f2fe');
-    setActive('check-winter', true);
-    setActive('check-day', false);
-    setActive('check-personal', false);
-    setActive('check-dark', false);
+    setActive('check-winter', true); setActive('check-day', false);
+    setActive('check-personal', false); setActive('check-dark', false);
     startSnow(30);
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const color = dayColors[new Date().getDate() % dayColors.length];
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false);
-    setActive('check-day', true);
-    setActive('check-personal', false);
-    setActive('check-dark', false);
+    setActive('check-winter', false); setActive('check-day', true);
+    setActive('check-personal', false); setActive('check-dark', false);
   } else if (theme === 'personal') {
     const color = customColor || '#007bff';
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false);
-    setActive('check-day', false);
-    setActive('check-personal', true);
-    setActive('check-dark', false);
+    setActive('check-winter', false); setActive('check-day', false);
+    setActive('check-personal', true); setActive('check-dark', false);
   } else if (theme === 'dark') {
     document.body.classList.add('dark-theme');
-    setActive('check-winter', false);
-    setActive('check-day', false);
-    setActive('check-personal', false);
-    setActive('check-dark', true);
+    setActive('check-winter', false); setActive('check-day', false);
+    setActive('check-personal', false); setActive('check-dark', true);
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
@@ -141,7 +125,6 @@ if (customColorEl) {
   });
 }
 
-// Загрузка темы при старте
 (function initTheme() {
   const savedTheme = localStorage.getItem('airnet_theme') || 'personal';
   const savedColor = localStorage.getItem('airnet_custom_color') || '#007bff';
@@ -153,8 +136,7 @@ if (customColorEl) {
   if (savedTheme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
     root.style.setProperty('--accent-light', '#e0f2fe');
-    setActive('check-winter', true);
-    startSnow(30);
+    setActive('check-winter', true); startSnow(30);
   } else if (savedTheme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const color = dayColors[new Date().getDate() % dayColors.length];
@@ -193,10 +175,7 @@ async function initProfile() {
     notifyItem.id = 'notify-item';
     notifyItem.className = 'theme-item';
     notifyItem.onclick = window.enableNotifications;
-    notifyItem.innerHTML = `
-      <span>Уведомления</span>
-      <div class="theme-checkbox" id="check-notify"></div>
-    `;
+    notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
     themeSection.parentNode.insertBefore(divider, themeSection.nextSibling);
     themeSection.parentNode.insertBefore(notifyItem, divider.nextSibling);
   }
@@ -206,9 +185,7 @@ async function initProfile() {
       { short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() },
       { onConflict: 'short_id' }
     );
-  } catch (e) {
-    console.error('Ошибка upsert профиля:', e);
-  }
+  } catch (e) { console.error('upsert профиля:', e); }
   setInterval(updateLastSeen, 30000);
   updateLastSeen();
 }
@@ -217,9 +194,7 @@ async function updateLastSeen() {
   if (!myProfile) return;
   try {
     await db.from('profiles').update({ last_seen: new Date().toISOString() }).eq('short_id', myProfile.id);
-  } catch (e) {
-    console.error('Ошибка updateLastSeen:', e);
-  }
+  } catch (e) { console.error('updateLastSeen:', e); }
 }
 
 const saveNameBtn = document.getElementById('save-name-btn');
@@ -238,9 +213,7 @@ if (saveNameBtn) {
         { short_id: myProfile.id, username: newName, last_seen: new Date().toISOString() },
         { onConflict: 'short_id' }
       );
-    } catch (e) {
-      console.error('Ошибка сохранения имени:', e);
-    }
+    } catch (e) { console.error('сохранение имени:', e); }
     alert('Имя сохранено!');
     if (currentChatId) loadMessages();
   });
@@ -305,9 +278,7 @@ async function updateChatStatus(partnerId) {
       else statusText = 'был(а) давно';
       statusEl.innerText = statusText;
     }
-  } catch (e) {
-    console.error('updateChatStatus:', e);
-  }
+  } catch (e) { console.error('updateChatStatus:', e); }
 }
 
 // ================= СПИСОК ЧАТОВ =================
@@ -326,7 +297,6 @@ async function loadChatList() {
       </div>
     `;
   }
-
   try {
     const { data } = await db.from('chats').select('*').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
     if (data) {
@@ -334,7 +304,6 @@ async function loadChatList() {
         const partnerId = chat.user1_id === myProfile.id ? chat.user2_id : chat.user1_id;
         const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
         const partnerName = partnerProfile ? partnerProfile.username : partnerId;
-
         let existingChatEl = document.querySelector(`[data-chat-id="${chat.id}"]`);
         if (!existingChatEl) {
           const chatEl = document.createElement('div');
@@ -361,9 +330,7 @@ async function loadChatList() {
       }
     }
     checkUnread('global');
-  } catch (e) {
-    console.error('loadChatList:', e);
-  }
+  } catch (e) { console.error('loadChatList:', e); }
 }
 
 async function checkUnread(chatId) {
@@ -380,9 +347,7 @@ async function checkUnread(chatId) {
         if (badge) badge.style.display = 'flex';
       }
     }
-  } catch (e) {
-    console.error('checkUnread:', e);
-  }
+  } catch (e) { console.error('checkUnread:', e); }
 }
 
 function showUnreadBadge(chatId) {
@@ -401,9 +366,7 @@ async function markChatAsRead(chatId) {
     }
     const badge = document.getElementById(`badge-${chatId}`);
     if (badge) badge.style.display = 'none';
-  } catch (e) {
-    console.error('markChatAsRead:', e);
-  }
+  } catch (e) { console.error('markChatAsRead:', e); }
 }
 
 // ================= СВАЙП ДЛЯ УДАЛЕНИЯ =================
@@ -411,7 +374,6 @@ function setupSwipeToDelete(el, chatId, container) {
   let startX = 0, currentX = 0, isDragging = false, hasMoved = false;
   const content = el.querySelector('.chat-content');
   if (!content) return;
-
   el.addEventListener('touchstart', (e) => {
     if (e.touches[0].clientX < window.innerWidth * 0.7) return;
     startX = e.touches[0].clientX;
@@ -420,7 +382,6 @@ function setupSwipeToDelete(el, chatId, container) {
     hasMoved = false;
     content.style.transition = 'none';
   }, { passive: true });
-
   el.addEventListener('touchmove', (e) => {
     if (!isDragging) return;
     currentX = e.touches[0].clientX;
@@ -428,7 +389,6 @@ function setupSwipeToDelete(el, chatId, container) {
     if (Math.abs(deltaX) > 5) hasMoved = true;
     if (deltaX < 0) content.style.transform = `translateX(${Math.max(deltaX, -window.innerWidth)}px)`;
   }, { passive: true });
-
   el.addEventListener('touchend', () => {
     if (!isDragging) return;
     isDragging = false;
@@ -468,19 +428,14 @@ window.createNewChat = async function() {
   if (!input) return;
   const targetId = input.value.trim();
   if (targetId === myProfile.id) { alert('Это ваш собственный ID.'); return; }
-
   try {
     const { data: profile, error: profileError } = await db.from('profiles').select('*').eq('short_id', targetId).single();
     if (profileError || !profile) { alert('Профиль с таким ID не найден.'); return; }
-
     const { data: existing } = await db.from('chats').select('*')
       .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
-
     if (existing) { alert(`Чат с ${profile.username} уже существует.`); closeModal(); return; }
-
     const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
     if (chatError) { alert('Ошибка создания чата: ' + chatError.message); return; }
-
     await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id, sender_id: 'system' }]);
     alert(`Профиль найден! Чат с ${profile.username} создан.`);
     closeModal();
@@ -495,7 +450,6 @@ window.createNewChat = async function() {
 const messagesDiv = document.getElementById('messages');
 const messageInput = document.getElementById('message-input');
 const sendBtn = document.getElementById('send-btn');
-const chatTitleName = document.getElementById('chat-title-name');
 const chatTitleCount = document.getElementById('chat-title-count');
 let replyTo = null;
 let messageCount = 0;
@@ -520,13 +474,11 @@ async function loadMessages() {
     let query = db.from('messages').select('*').order('created_at', { ascending: true });
     if (currentChatId === 'global') query = query.is('chat_id', null);
     else query = query.eq('chat_id', currentChatId);
-
     const { data: messages } = await query;
     if (messages) {
       const { data: profiles } = await db.from('profiles').select('short_id, username');
       const profileMap = {};
       if (profiles) profiles.forEach(p => profileMap[p.short_id] = p.username);
-
       messageCount = messages.filter(m => m.username !== 'Система').length;
       updateTitle();
       messages.forEach(msg => {
@@ -535,9 +487,7 @@ async function loadMessages() {
         if (msg.id > lastMessageId) lastMessageId = msg.id;
       });
     }
-  } catch (e) {
-    console.error('loadMessages:', e);
-  }
+  } catch (e) { console.error('loadMessages:', e); }
 }
 
 function addMessageToScreen(msg, isNew = false) {
@@ -545,7 +495,6 @@ function addMessageToScreen(msg, isNew = false) {
   if (document.querySelector(`[data-msg-id="${msg.id}"]`)) return;
   const msgElement = document.createElement('div');
   msgElement.dataset.msgId = msg.id;
-
   if (msg.username === 'Система') {
     msgElement.classList.add('message', 'system');
     msgElement.innerText = msg.content;
@@ -556,7 +505,6 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.addEventListener('touchmove', handleTouchMove, { passive: true });
     msgElement.addEventListener('touchend', handleTouchEnd, { passive: true });
     msgElement.addEventListener('dblclick', () => setReply(msg));
-
     let timeHtml = '';
     if (msg.created_at) {
       const date = new Date(msg.created_at);
@@ -564,10 +512,8 @@ function addMessageToScreen(msg, isNew = false) {
       const minutes = String(date.getMinutes()).padStart(2, '0');
       timeHtml = `<span class="time">${hours}:${minutes}</span>`;
     }
-
     let replyHtml = msg.reply_text ? `<div class="reply-quote">${msg.reply_text}</div>` : '';
     msgElement.innerHTML = `<div class="sender">${msg.username}</div>${replyHtml}<div>${msg.content}</div>${timeHtml}`;
-
     if (isNew && msg.username !== myProfile.name) {
       messageCount++;
       updateTitle();
@@ -612,7 +558,7 @@ async function sendMessage() {
   if (sendBtn) sendBtn.disabled = false;
 }
 
-// ================= ПОДПИСКА НА НОВЫЕ СООБЩЕНИЯ =================
+// ================= ПОДПИСКА =================
 function subscribeToNewMessages() {
   try {
     db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
@@ -629,25 +575,11 @@ function subscribeToNewMessages() {
       }
       if (newMsg.chat_id) loadChatList();
     }).subscribe();
-
     db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
       const newChat = payload.new;
       if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) loadChatList();
     }).subscribe();
-
-    db.channel('public:chats:delete').on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chats' }, payload => {
-      const deletedChatId = payload.old.id;
-      const chatEl = document.querySelector(`[data-chat-id="${deletedChatId}"]`);
-      if (chatEl) {
-        chatEl.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-        chatEl.style.opacity = '0';
-        chatEl.style.transform = 'scale(0.9)';
-        setTimeout(() => chatEl.remove(), 300);
-      }
-    }).subscribe();
-  } catch (e) {
-    console.error('subscribeToNewMessages:', e);
-  }
+  } catch (e) { console.error('subscribeToNewMessages:', e); }
 }
 
 function startPolling() {
@@ -665,52 +597,13 @@ function startPolling() {
           });
         }
       }
-
-      const badgeGlobal = document.getElementById('badge-global');
-      if (badgeGlobal) {
-        const lastReadGlobal = parseInt(localStorage.getItem('last_read_id_global') || 0);
-        const { data: globalMsgs } = await db.from('messages').select('id').is('chat_id', null).order('id', { ascending: false }).limit(1);
-        if (globalMsgs && globalMsgs.length > 0 && globalMsgs[0].id > lastReadGlobal) {
-          badgeGlobal.style.display = 'flex';
-        } else {
-          badgeGlobal.style.display = 'none';
-        }
-      }
-
-      const chatItems = document.querySelectorAll('.chat-item.swipeable');
-      for (let item of chatItems) {
-        const chatId = item.dataset.chatId;
-        if (!chatId) continue;
-        const lastRead = parseInt(localStorage.getItem(`last_read_id_${chatId}`) || 0);
-        const { data: msgs } = await db.from('messages').select('id').eq('chat_id', chatId).order('id', { ascending: false }).limit(1);
-        const badge = document.getElementById(`badge-${chatId}`);
-        if (badge) {
-          if (msgs && msgs.length > 0 && msgs[0].id > lastRead) badge.style.display = 'flex';
-          else badge.style.display = 'none';
-        }
-      }
-
-      const { data: myChats } = await db.from('chats').select('id').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
-      if (myChats) {
-        let hasNew = false;
-        for (let chat of myChats) {
-          if (!document.querySelector(`[data-chat-id="${chat.id}"]`)) {
-            hasNew = true;
-            break;
-          }
-        }
-        if (hasNew) loadChatList();
-      }
-    } catch (e) {
-      console.error('polling:', e);
-    }
+    } catch (e) { console.error('polling:', e); }
   }, 3000);
 }
 
 // ================= СВАЙП ДЛЯ ОТВЕТА =================
 let touchStartX = 0;
 let currentSwipeElement = null;
-
 function handleTouchStart(e) {
   touchStartX = e.changedTouches[0].screenX;
   currentSwipeElement = e.target.closest('.message');
@@ -757,20 +650,37 @@ document.addEventListener('visibilitychange', () => {
 
 // ================= ЗАПУСК =================
 window.onload = () => {
-  // Чистим старые ключи
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
       localStorage.removeItem(key);
     }
   }
-
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
   }
 
-  // Кнопка отправки — вешаем СРАЗУ, не ждём initProfile
+  // Кнопка отправки — вешаем сразу, не ждём initProfile
   if (sendBtn) sendBtn.addEventListener('click', sendMessage);
   if (messageInput) {
     messageInput.addEventListener('keypress', (e) => {
-      if (
+      if (e.key === 'Enter') sendMessage();
+    });
+  }
+
+  initProfile().then(() => {
+    loadChatList();
+    document.getElementById('screen-chats').classList.add('active');
+    document.getElementById('bottom-nav').style.display = 'flex';
+    subscribeToNewMessages();
+    startPolling();
+  }).catch(err => {
+    console.error('initProfile failed:', err);
+    // Всё равно показываем интерфейс
+    loadChatList();
+    document.getElementById('screen-chats').classList.add('active');
+    document.getElementById('bottom-nav').style.display = 'flex';
+    subscribeToNewMessages();
+    startPolling();
+  });
+};
