@@ -23,7 +23,7 @@ window.enableNotifications = async function() {
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      alert('Ты запретил уведомления. Разреши их в настройках сайта.');
+      alert('Ты запретил уведомления. Разреши их в настройках сайта (в Chrome: замочек -> Настройки сайта -> Уведомления -> Разрешить).');
       return;
     }
     const registration = await navigator.serviceWorker.register('/sw.js');
@@ -39,6 +39,7 @@ window.enableNotifications = async function() {
       subscription: subscription.toJSON()
     }]);
     
+    document.getElementById('check-notify').classList.add('active');
     alert('Уведомления включены!');
   } catch (e) {
     console.error(e);
@@ -163,15 +164,18 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
   
-  // Добавляем кнопку уведомлений
+  // Добавляем пункт уведомлений с галочкой
   const themeSection = document.querySelector('.theme-section');
-  if (themeSection && !document.getElementById('notify-btn')) {
-    const notifyBtn = document.createElement('button');
-    notifyBtn.id = 'notify-btn';
-    notifyBtn.innerText = '🔔 Включить уведомления';
-    notifyBtn.style.cssText = 'margin-top: 20px; width: 100%; max-width: 300px; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer;';
-    notifyBtn.onclick = window.enableNotifications;
-    themeSection.parentNode.insertBefore(notifyBtn, themeSection.nextSibling);
+  if (themeSection && !document.getElementById('notify-item')) {
+    const notifyItem = document.createElement('div');
+    notifyItem.id = 'notify-item';
+    notifyItem.className = 'theme-item';
+    notifyItem.onclick = window.enableNotifications;
+    notifyItem.innerHTML = `
+      <span>Уведомления</span>
+      <div class="theme-checkbox" id="check-notify"></div>
+    `;
+    themeSection.parentNode.insertBefore(notifyItem, themeSection.nextSibling);
   }
 
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
@@ -620,7 +624,6 @@ window.onload = () => {
     }
   }
 
-  // Регистрируем Service Worker для уведомлений
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
   }
