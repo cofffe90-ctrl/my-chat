@@ -1,5 +1,6 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
+const VAPID_PUBLIC_KEY = 'BG5s4eVmqJ6h_Zd5GS6ijvOlFkPqNPN-EUomCr1XnUwkc9MCPXsDNW_TfDmXeBcxc12X5fzPwrXFDNnIP_An3U4';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
@@ -11,7 +12,7 @@ let currentChatId = 'global';
 let lastMessageId = 0;
 let statusInterval = null;
 
-// ================= УВЕДОМЛЕНИЯ =================
+// ================= УВЕДОМЛЕНИЯ (ВОЗВРАЩЕНО КАК БЫЛО) =================
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -26,24 +27,19 @@ window.enableNotifications = async function() {
     return;
   }
   try {
+    // ВОТ ОНО - ТО САМОЕ ОКНО С ЗАПРОСОМ РАЗРЕШЕНИЯ!
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { alert('Ты запретил уведомления.'); return; }
+    if (permission !== 'granted') { 
+      alert('Ты запретил уведомления. Разреши их в настройках браузера.'); 
+      return; 
+    }
     
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
-    // Берем ключ из базы данных (без хардкода)
-    let pubKey = 'BG5s4eVmqJ6h_Zd5GS6ijvOlFkPqNPN-EUomCr1XnUwkc9MCPXsDNW_TfDmXeBcxc12X5fzPwrXFDNnIP_An3U4'; // Запасной
-    try {
-      const { data } = await db.rpc('get_vapid_public_key');
-      if (data) pubKey = data;
-    } catch (err) {
-      console.log('Не удалось получить ключ из БД, используем запасной');
-    }
-
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(pubKey)
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
@@ -57,7 +53,7 @@ window.enableNotifications = async function() {
   }
 };
 
-// ================= ОФОРМЛЕНИЕ =================
+// ================= ОФОРМЛЕНИЕ (ОСТАВЛЯЕМ КРАСОТУ) =================
 window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
