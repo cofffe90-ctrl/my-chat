@@ -58,11 +58,23 @@ window.applyTheme = function(theme, customColor) {
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
   const setActive = (id, active) => { const el = document.getElementById(id); if (el) el.classList.toggle('active', active); };
-  if (theme === 'winter') { root.style.setProperty('--accent', '#a0d8ef'); root.style.setProperty('--accent-light', '#e0f2fe'); setActive('check-winter', true); startSnow(30); }
-  else if (theme === 'day') { const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe']; const color = dayColors[new Date().getDate() % dayColors.length]; root.style.setProperty('--accent', color); root.style.setProperty('--accent-light', color + '33'); setActive('check-day', true); }
-  else if (theme === 'personal') { const color = customColor || '#007bff'; root.style.setProperty('--accent', color); root.style.setProperty('--accent-light', color + '33'); setActive('check-personal', true); }
-  else if (theme === 'dark') { document.body.classList.add('dark-theme'); setActive('check-dark', true); }
-  localStorage.setItem('airnet_theme', theme); if (customColor) localStorage.setItem('airnet_custom_color', customColor);
+  if (theme === 'winter') {
+    root.style.setProperty('--accent', '#a0d8ef'); root.style.setProperty('--accent-light', '#e0f2fe');
+    setActive('check-winter', true); startSnow(30);
+  } else if (theme === 'day') {
+    const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
+    const color = dayColors[new Date().getDate() % dayColors.length];
+    root.style.setProperty('--accent', color); root.style.setProperty('--accent-light', color + '33');
+    setActive('check-day', true);
+  } else if (theme === 'personal') {
+    const color = customColor || '#007bff';
+    root.style.setProperty('--accent', color); root.style.setProperty('--accent-light', color + '33');
+    setActive('check-personal', true);
+  } else if (theme === 'dark') {
+    document.body.classList.add('dark-theme'); setActive('check-dark', true);
+  }
+  localStorage.setItem('airnet_theme', theme);
+  if (customColor) localStorage.setItem('airnet_custom_color', customColor);
 };
 
 window.startSnow = function(count) {
