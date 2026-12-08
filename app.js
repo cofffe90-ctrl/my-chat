@@ -5,7 +5,6 @@ const VAPID_PUBLIC_KEY = 'BMhJDaKomNO1INGh1gcro_MN3Oko1DqAjay4itRQjWHsAahmLS9r13
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
 }
-
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
@@ -22,30 +21,21 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 window.enableNotifications = async function() {
-  if (!myProfile) { 
-    alert('Профиль ещё не загружен. Подожди секунду.'); 
-    return; 
-  }
+  if (!myProfile) { alert('Профиль ещё не загружен. Подожди секунду.'); return; }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     alert('Твой браузер не поддерживает уведомления.');
     return;
   }
   try {
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { 
-      alert('Ты запретил уведомления.'); 
-      return; 
-    }
+    if (permission !== 'granted') { alert('Ты запретил уведомления.'); return; }
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
-    await db.from('push_subscriptions').insert([{ 
-      user_id: myProfile.id, 
-      subscription: subscription.toJSON() 
-    }]);
+    await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
@@ -60,43 +50,33 @@ window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
   document.querySelectorAll('.snowflake').forEach(el => el.remove());
-  
   const setActive = (id, active) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', active);
   };
-
   if (theme === 'winter') {
     root.style.setProperty('--accent', '#a0d8ef');
     root.style.setProperty('--accent-light', '#e0f2fe');
-    setActive('check-winter', true); 
-    setActive('check-day', false);
-    setActive('check-personal', false); 
-    setActive('check-dark', false);
+    setActive('check-winter', true); setActive('check-day', false);
+    setActive('check-personal', false); setActive('check-dark', false);
     startSnow(30);
   } else if (theme === 'day') {
     const dayColors = ['#f7b731', '#eb3b5a', '#4b7bec', '#20bf6b', '#fd79a8', '#a29bfe'];
     const color = dayColors[new Date().getDate() % dayColors.length];
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false); 
-    setActive('check-day', true);
-    setActive('check-personal', false); 
-    setActive('check-dark', false);
+    setActive('check-winter', false); setActive('check-day', true);
+    setActive('check-personal', false); setActive('check-dark', false);
   } else if (theme === 'personal') {
     const color = customColor || '#007bff';
     root.style.setProperty('--accent', color);
     root.style.setProperty('--accent-light', color + '33');
-    setActive('check-winter', false); 
-    setActive('check-day', false);
-    setActive('check-personal', true); 
-    setActive('check-dark', false);
+    setActive('check-winter', false); setActive('check-day', false);
+    setActive('check-personal', true); setActive('check-dark', false);
   } else if (theme === 'dark') {
     document.body.classList.add('dark-theme');
-    setActive('check-winter', false); 
-    setActive('check-day', false);
-    setActive('check-personal', false); 
-    setActive('check-dark', true);
+    setActive('check-winter', false); setActive('check-day', false);
+    setActive('check-personal', false); setActive('check-dark', true);
   }
   localStorage.setItem('airnet_theme', theme);
   if (customColor) localStorage.setItem('airnet_custom_color', customColor);
@@ -189,15 +169,12 @@ async function initProfile() {
 
   const themeSection = document.querySelector('.theme-section');
   if (themeSection && !document.getElementById('notify-item')) {
-    const divider = document.createElement('div');
-    divider.className = 'divider';
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
-    notifyItem.className = 'theme-item';
+    notifyItem.className = 'theme-item'; // Используем класс тем, чтобы выровнять
     notifyItem.onclick = window.enableNotifications;
     notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
-    themeSection.parentNode.insertBefore(divider, themeSection.nextSibling);
-    themeSection.parentNode.insertBefore(notifyItem, divider.nextSibling);
+    themeSection.appendChild(notifyItem);
   }
 
   try {
@@ -238,6 +215,7 @@ if (saveNameBtn) {
     if (currentChatId) loadMessages();
   });
 }
+
 // ================= НАВИГАЦИЯ =================
 window.switchTab = function(tab) {
   const chatRoom = document.getElementById('screen-chat-room');
