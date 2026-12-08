@@ -1,9 +1,6 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
-// Берем твой ключ. Даже если в нем есть ошибки, код ниже их исправит.
-const VAPID_PUBLIC_KEY = 'BG5s4eVmqJ6h_Zd5GS6ijvOlFkPqNPN-EUomCr1XnUwkc9MCPXsDNW_TfDmXeBcxc12X5fzPwrXFDNnIP_An3U4';
-
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
 }
@@ -15,15 +12,9 @@ let lastMessageId = 0;
 let statusInterval = null;
 
 // ================= УВЕДОМЛЕНИЯ =================
-// УМНАЯ ФУНКЦИЯ: она удаляет любые русские буквы, пробелы и лишние символы
 function urlBase64ToUint8Array(base64String) {
-  // Оставляем только латиницу, цифры, дефис и подчеркивание
-  let cleaned = base64String.replace(/[^A-Za-z0-9\-_]/g, '');
-  // Если вдруг длина неверная (браузер требует 87 символов для P-256), добиваем или обрезаем
-  if (cleaned.length > 87) cleaned = cleaned.substring(0, 87);
-  
-  const padding = '='.repeat((4 - cleaned.length % 4) % 4);
-  const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
@@ -41,18 +32,25 @@ window.enableNotifications = async function() {
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
-    const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-    
+    // Берем ключ из базы данных (без хардкода)
+    let pubKey = 'BG5s4eVmqJ6h_Zd5GS6ijvOlFkPqNPN-EUomCr1XnUwkc9MCPXsDNW_TfDmXeBcxc12X5fzPwrXFDNnIP_An3U4'; // Запасной
+    try {
+      const { data } = await db.rpc('get_vapid_public_key');
+      if (data) pubKey = data;
+    } catch (err) {
+      console.log('Не удалось получить ключ из БД, используем запасной');
+    }
+
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: applicationServerKey
+      applicationServerKey: urlBase64ToUint8Array(pubKey)
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
     
     const checkBox = document.getElementById('check-notify');
     if (checkBox) checkBox.classList.add('active');
-    alert('Уведомления включены!');
+    alert('Уведомления успешно включены!');
   } catch (e) {
     console.error(e);
     alert('Ошибка при включении уведомлений: ' + e.message);
