@@ -1,10 +1,50 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei'; 
+const VAPID_PUBLIC_KEY = 'BH6fkK-6eCAlcsv9XUnw1q3GW_H2wHXSINMmtRdk0BfDiIsUZC5nb69cHhwmTuKvR1SuED9WtUI9F7UxVAobWVQ';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
 let currentChatId = 'global';
 let lastMessageId = 0;
+
+// --- УВЕДОМЛЕНИЯ ---
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
+}
+
+window.enableNotifications = async function() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    alert('Твой браузер не поддерживает уведомления.');
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      alert('Ты запретил уведомления. Разреши их в настройках сайта.');
+      return;
+    }
+    const registration = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+
+    await db.from('push_subscriptions').insert([{
+      user_id: myProfile.id,
+      subscription: subscription.toJSON()
+    }]);
+    
+    alert('Уведомления включены!');
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка: ' + e.message);
+  }
+};
 
 // --- ОФОРМЛЕНИЕ ---
 window.applyTheme = function(theme, customColor) {
@@ -54,15 +94,11 @@ window.startSnow = function(count) {
     const snowflake = document.createElement('div');
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
-    // Равномерно по X
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    // Случайная скорость (от 5 до 10 секунд)
     const duration = Math.random() * 5 + 5;
     snowflake.style.animationDuration = duration + 's';
-    // Случайная задержка, чтобы не падали кучками
     const delay = Math.random() * 10; 
     snowflake.style.animationDelay = delay + 's';
-    // Размер
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
@@ -89,7 +125,7 @@ document.getElementById('custom-color').addEventListener('input', (e) => {
   applyTheme('personal', color);
 });
 
-// Загрузка темы при старте (без открытия палитры)
+// Загрузка темы при старте
 const savedTheme = localStorage.getItem('airnet_theme') || 'personal';
 const savedColor = localStorage.getItem('airnet_custom_color') || '#007bff';
 (function() {
@@ -127,6 +163,17 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
   
+  // Добавляем кнопку уведомлений
+  const themeSection = document.querySelector('.theme-section');
+  if (themeSection && !document.getElementById('notify-btn')) {
+    const notifyBtn = document.createElement('button');
+    notifyBtn.id = 'notify-btn';
+    notifyBtn.innerText = '🔔 Включить уведомления';
+    notifyBtn.style.cssText = 'margin-top: 20px; width: 100%; max-width: 300px; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer;';
+    notifyBtn.onclick = window.enableNotifications;
+    themeSection.parentNode.insertBefore(notifyBtn, themeSection.nextSibling);
+  }
+
   await db.from('profiles').upsert({ short_id: myProfile.id, username: myProfile.name, last_seen: new Date().toISOString() }, { onConflict: 'short_id' });
   setInterval(updateLastSeen, 30000);
   updateLastSeen();
@@ -571,6 +618,11 @@ window.onload = () => {
     if (key && key.startsWith('last_read_') && !key.startsWith('last_read_id_')) {
       localStorage.removeItem(key);
     }
+  }
+
+  // Регистрируем Service Worker для уведомлений
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW reg failed:', err));
   }
 
   initProfile().then(() => {
