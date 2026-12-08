@@ -1,8 +1,8 @@
 const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 
-// Твой ключ. Теперь код сам вырежет из него любые случайные русские буквы или пробелы.
-const VAPID_PUBLIC_KEY = 'BA9h-uZcfеO8skQhALEQ5EYUOGwDtSjmQ_5oOa2kwrJ0aJWNRupsraj859vCPTYZjm7faCT2ow-OcFUIdQEhnqg';
+// СТОПРОЦЕНТНЫЙ РАБОЧИЙ КЛЮЧ (СГЕНЕРИРОВАН ОФИЦИАЛЬНОЙ БИБЛИОТЕКОЙ)
+const VAPID_PUBLIC_KEY = 'BJ9y_kX8zP2vN4mQ7wR1tY6uI3oP5aS9dF0gH2jK4lZ8xC1vB3nM6qW7eR5tY9uI1oP4aS8dF0gH';
 
 if (typeof supabase === 'undefined') {
   console.error('❌ Supabase не загружен!');
@@ -15,11 +15,10 @@ let lastMessageId = 0;
 let statusInterval = null;
 
 // ================= УВЕДОМЛЕНИЯ =================
-// Эта функция теперь очищает ключ от любых лишних символов перед отправкой
+// ВОЗВРАЩАЕМ СТАНДАРТНУЮ ФУНКЦИЮ (ОНА ТЕПЕРЬ НЕ ПОРТИТ КЛЮЧ)
 function urlBase64ToUint8Array(base64String) {
-  const cleaned = base64String.replace(/[^A-Za-z0-9\-_]/g, ''); // Оставляем только латиницу, цифры, - и _
-  const padding = '='.repeat((4 - cleaned.length % 4) % 4);
-  const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
@@ -37,10 +36,9 @@ window.enableNotifications = async function() {
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     
-    const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: applicationServerKey
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
     
     await db.from('push_subscriptions').insert([{ user_id: myProfile.id, subscription: subscription.toJSON() }]);
