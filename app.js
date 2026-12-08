@@ -2,7 +2,6 @@ const SUPABASE_URL = 'https://dqhdhodpbylhdxsaycbu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_1tDzjfbvBbIcgvmyWG7hQA_9ApoTLei';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ ДЛЯ УВЕДОМЛЕНИЙ
 const VAPID_PUBLIC_KEY = 'BFa4wE4jUUQh-pa9JgMeNJOTxo_hLyOVB_imam-803PdGBlDm9S6VFL_sQ4yCs7E7avKYXpOLI-HgsP2FSqO1zI';
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
@@ -21,7 +20,6 @@ window.toggleNotifications = async function() {
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
 
-    // Если подписка УЖЕ ЕСТЬ -> ВЫКЛЮЧАЕМ
     if (subscription) {
       await subscription.unsubscribe();
       await db.from('push_subscriptions').delete().eq('user_short_id', myProfile.id);
@@ -30,7 +28,6 @@ window.toggleNotifications = async function() {
       return;
     }
 
-    // Если подписки НЕТ -> ВКЛЮЧАЕМ
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') { 
       alert('Разрешение не получено. Зайди в настройки телефона и разреши уведомления для этого сайта.'); 
@@ -308,13 +305,12 @@ async function updateChatStatus(partnerId) {
     }
   } catch (e) { console.error('updateChatStatus:', e); }
 }
-
-// ================= СПИСОК ЧАТОВ (ПОЛНАЯ ПЕРЕЗАГРУЗКА) =================
+// ================= СПИСОК ЧАТОВ (ИСПРАВЛЕНО ОТ ДУБЛИКАТОВ) =================
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
   if (!container) return;
 
-  // Очищаем весь список перед обновлением, чтобы удалить лишнее
+  // Очищаем весь список перед обновлением
   container.innerHTML = `
     <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
       <div class="chat-avatar">💬</div>
@@ -331,6 +327,14 @@ async function loadChatList() {
     if (data) {
       for (let chat of data) {
         const partnerId = chat.user1_id === myProfile.id ? chat.user2_id : chat.user1_id;
+        
+        // ПРОВЕРКА НА ДУБЛИКАТ: если чат с таким партнером уже есть на экране, пропускаем
+        let isDuplicate = false;
+        document.querySelectorAll('.chat-content').forEach(el => {
+          if (el.innerText.includes(`ID: ${partnerId}`)) isDuplicate = true;
+        });
+        if (isDuplicate) continue;
+
         const { data: partnerProfile } = await db.from('profiles').select('username').eq('short_id', partnerId).single();
         const partnerName = partnerProfile ? partnerProfile.username : partnerId;
         
@@ -447,14 +451,16 @@ window.createNewChat = async function() {
   if (!input) return;
   const targetId = input.value.trim();
   if (targetId === myProfile.id) { alert('Это ваш собственный ID.'); return; }
+  
+  input.disabled = true;
   try {
     const { data: profile, error: profileError } = await db.from('profiles').select('*').eq('short_id', targetId).single();
-    if (profileError || !profile) { alert('Профиль с таким ID не найден.'); return; }
+    if (profileError || !profile) { input.disabled = false; alert('Профиль с таким ID не найден.'); return; }
     const { data: existing } = await db.from('chats').select('*')
       .or(`and(user1_id.eq.${myProfile.id},user2_id.eq.${targetId}),and(user1_id.eq.${targetId},user2_id.eq.${myProfile.id})`).maybeSingle();
-    if (existing) { alert(`Чат с ${profile.username} уже существует.`); closeModal(); return; }
+    if (existing) { input.disabled = false; alert(`Чат с ${profile.username} уже существует.`); closeModal(); return; }
     const { data: newChat, error: chatError } = await db.from('chats').insert([{ user1_id: myProfile.id, user2_id: targetId }]).select().single();
-    if (chatError) { alert('Ошибка создания чата: ' + chatError.message); return; }
+    if (chatError) { input.disabled = false; alert('Ошибка создания чата: ' + chatError.message); return; }
     await db.from('messages').insert([{ username: 'Система', content: `Пользователь ${myProfile.name} создал чат с ${profile.username}`, chat_id: newChat.id, sender_id: 'system' }]);
     alert(`Профиль найден! Чат с ${profile.username} создан.`);
     closeModal();
@@ -463,6 +469,7 @@ window.createNewChat = async function() {
     console.error('createNewChat:', e);
     alert('Ошибка: ' + e.message);
   }
+  input.disabled = false;
 };
 
 // ================= СООБЩЕНИЯ =================
@@ -588,14 +595,11 @@ function subscribeToNewMessages() {
           const b = document.getElementById(`badge-${msgChatId}`); if (b) b.style.display = 'flex';
         }
       }
-      // Обновляем главный экран при любом изменении
-      if (!document.getElementById('screen-chat-room').classList.contains('active')) {
-        loadChatList();
-      }
+      if (!document.getElementById('screen-chat-room').classList.contains('active')) loadChatList();
     }).subscribe();
 
     db.channel('public:chats').on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, payload => {
-      loadChatList(); // Мгновенно обновляем при создании/удалении
+      loadChatList();
     }).subscribe();
   } catch (e) { console.error('subscribeToNewMessages:', e); }
 }
