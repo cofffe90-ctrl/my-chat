@@ -39,7 +39,8 @@ window.enableNotifications = async function() {
       subscription: subscription.toJSON()
     }]);
     
-    document.getElementById('check-notify').classList.add('active');
+    const checkBox = document.getElementById('check-notify');
+    if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
   } catch (e) {
     console.error(e);
@@ -164,21 +165,25 @@ async function initProfile() {
   document.getElementById('profile-display-name').innerText = myProfile.name;
   document.getElementById('profile-name-input').value = myProfile.name;
   
-  // Добавляем разделитель и пункт уведомлений с галочкой
+  // Добавляем разделитель и пункт уведомлений
   const themeSection = document.querySelector('.theme-section');
   if (themeSection && !document.getElementById('notify-item')) {
+    // 1. Создаем разделитель и ставим его ПЕРЕД уведомлениями
     const divider = document.createElement('div');
     divider.className = 'divider';
-    themeSection.parentNode.insertBefore(divider, themeSection.nextSibling);
-
+    
+    // 2. Создаем сам пункт уведомлений (как theme-item)
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
-    notifyItem.className = 'theme-item';
+    notifyItem.className = 'theme-item'; // Тот же класс, что у тем
     notifyItem.onclick = window.enableNotifications;
     notifyItem.innerHTML = `
       <span>Уведомления</span>
       <div class="theme-checkbox" id="check-notify"></div>
     `;
+    
+    // 3. Вставляем: сначала разделитель, потом пункт (сразу после блока тем)
+    themeSection.parentNode.insertBefore(divider, themeSection.nextSibling);
     themeSection.parentNode.insertBefore(notifyItem, divider.nextSibling);
   }
 
