@@ -6,7 +6,7 @@ if (typeof supabase === 'undefined') {
 }
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ
+// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ ДЛЯ УВЕДОМЛЕНИЙ
 const VAPID_PUBLIC_KEY = 'BFa4wE4jUUQh-pa9JgMeNJOTxo_hLyOVB_imam-803PdGBlDm9S6VFL_sQ4yCs7E7avKYXpOLI-HgsP2FSqO1zI';
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
@@ -14,63 +14,48 @@ let currentChatId = 'global';
 let lastMessageId = 0;
 let statusInterval = null;
 
-// ================= УВЕДОМЛЕНИЯ =================
-window.enableNotifications = async function() {
+// ================= УВЕДОМЛЕНИЯ (ВКЛ/ВЫКЛ ОДНОЙ КНОПКОЙ) =================
+window.toggleNotifications = async function() {
   if (!myProfile) { alert('Профиль ещё не загружен. Подожди секунду.'); return; }
   
+  const checkBox = document.getElementById('check-notify');
+  
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { 
-      alert('Ты запретил уведомления. Разреши их в настройках браузера.'); 
-      return; 
-    }
-    
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
-    
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
+
+    // Если подписка УЖЕ ЕСТЬ -> ВЫКЛЮЧАЕМ
+    if (subscription) {
+      await subscription.unsubscribe();
+      await db.from('push_subscriptions').delete().eq('user_short_id', myProfile.id);
+      if (checkBox) checkBox.classList.remove('active');
+      alert('Уведомления выключены.');
+      return;
     }
 
-    const { data: existing } = await db.from('push_subscriptions')
-      .select('id')
-      .eq('user_short_id', myProfile.id)
-      .eq('subscription->>endpoint', subscription.endpoint);
-
-    if (!existing || existing.length === 0) {
-      await db.from('push_subscriptions').insert([{ 
-        user_short_id: myProfile.id, 
-        subscription: subscription 
-      }]);
+    // Если подписки НЕТ -> ВКЛЮЧАЕМ
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { 
+      alert('Разрешение не получено. Зайди в настройки телефона и разреши уведомления для этого сайта.'); 
+      return; 
     }
 
-    const checkBox = document.getElementById('check-notify');
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+
+    await db.from('push_subscriptions').insert([{ 
+      user_short_id: myProfile.id, 
+      subscription: subscription 
+    }]);
+
     if (checkBox) checkBox.classList.add('active');
     alert('Уведомления включены!');
     
   } catch (e) {
     console.error(e);
-    alert('Ошибка подписки: ' + e.message);
-  }
-};
-
-window.disableNotifications = async function() {
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    if (subscription) {
-      await subscription.unsubscribe();
-      await db.from('push_subscriptions').delete().eq('user_short_id', myProfile.id);
-    }
-    const checkBox = document.getElementById('check-notify');
-    if (checkBox) checkBox.classList.remove('active');
-    alert('Уведомления отключены.');
-  } catch (e) {
-    console.error(e);
-    alert('Ошибка отключения: ' + e.message);
+    alert('Ошибка: ' + e.message);
   }
 };
 
@@ -89,10 +74,10 @@ async function checkNotificationStatus() {
     if (subscription) {
       document.getElementById('check-notify')?.classList.add('active');
     }
-  } catch (e) { console.log('Ошибка проверки уведомлений:', e); }
+  } catch (e) { console.log(e); }
 }
 
-// ================= ОФОРМЛЕНИЕ =================
+// ================= ОФОРМЛЕНИЕ (ТЕМЫ) =================
 window.applyTheme = function(theme, customColor) {
   const root = document.documentElement;
   document.body.classList.remove('dark-theme');
@@ -135,8 +120,10 @@ window.startSnow = function(count) {
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    snowflake.style.animationDuration = (Math.random() * 5 + 5) + 's';
-    snowflake.style.animationDelay = (Math.random() * 10) + 's';
+    const duration = Math.random() * 5 + 5;
+    snowflake.style.animationDuration = duration + 's';
+    const delay = Math.random() * 10;
+    snowflake.style.animationDelay = delay + 's';
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
@@ -217,16 +204,9 @@ async function initProfile() {
     const notifyItem = document.createElement('div');
     notifyItem.id = 'notify-item';
     notifyItem.className = 'theme-item';
-    notifyItem.onclick = window.enableNotifications;
-    notifyItem.innerHTML = `<span>Включить уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
+    notifyItem.onclick = window.toggleNotifications;
+    notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
     themeSection.appendChild(notifyItem);
-
-    const disableItem = document.createElement('div');
-    disableItem.className = 'theme-item';
-    disableItem.style.color = '#d9534f';
-    disableItem.onclick = window.disableNotifications;
-    disableItem.innerHTML = `<span>Выключить уведомления</span>`;
-    themeSection.appendChild(disableItem);
     
     checkNotificationStatus();
   }
@@ -553,6 +533,7 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.classList.add('message');
     // ИСПРАВЛЕНИЕ: Сравниваем по sender_id, а не по имени!
     if (msg.sender_id === myProfile.id) msgElement.classList.add('own');
+    
     msgElement.addEventListener('touchstart', handleTouchStart, { passive: true });
     msgElement.addEventListener('touchmove', handleTouchMove, { passive: true });
     msgElement.addEventListener('touchend', handleTouchEnd, { passive: true });
@@ -625,6 +606,7 @@ function subscribeToNewMessages() {
       }
       if (newMsg.chat_id) loadChatList();
     }).subscribe();
+
     db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
       const newChat = payload.new;
       if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) loadChatList();
