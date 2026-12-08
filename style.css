@@ -89,7 +89,22 @@ body.dark-theme .chat-item:hover { background: #1e1e1e; }
 
 /* Профиль */
 .profile-content { padding: 30px 20px 120px; text-align: center; display: flex; flex-direction: column; align-items: center; overflow-y: auto; height: 100%; }
-.profile-avatar { width: 80px; height: 80px; background: var(--accent-light); border-radius: 50%; font-size: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 15px; }
+
+/* ИСПРАВЛЕННЫЙ АВАТАР */
+.profile-avatar { 
+  width: 80px; 
+  height: 80px; 
+  aspect-ratio: 1 / 1; /* Делает строго квадратным */
+  flex-shrink: 0;      /* Запрещает сплющиваться */
+  background: var(--accent-light); 
+  border-radius: 50%; 
+  font-size: 40px; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  margin-bottom: 15px; 
+}
+
 .profile-stats { background: var(--profile-stats-bg); padding: 15px 30px; border-radius: 12px; margin: 10px 0 20px 0; display: flex; flex-direction: column; gap: 8px; transition: background var(--theme-transition); }
 .profile-stats p { font-size: 1.1em; color: var(--text); }
 .profile-stats strong { font-family: monospace; font-size: 1.1em; background: var(--accent-light); padding: 2px 8px; border-radius: 5px; }
@@ -185,3 +200,12 @@ body.dark-theme {
 }
 body.dark-theme #reply-box { background: #222; border-left-color: #555; }
 body.dark-theme .reply-quote { border-left-color: #888; }
+
+/* ========================================= */
+/* ИСПРАВЛЕНИЕ ОТСТУПОВ УВЕДОМЛЕНИЙ */
+/* ========================================= */
+#notify-item {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+}
