@@ -6,7 +6,7 @@ if (typeof supabase === 'undefined') {
 }
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ ДЛЯ УВЕДОМЛЕНИЙ
+// ТВОЙ ПУБЛИЧНЫЙ VAPID КЛЮЧ
 const VAPID_PUBLIC_KEY = 'BFa4wE4jUUQh-pa9JgMeNJOTxo_hLyOVB_imam-803PdGBlDm9S6VFL_sQ4yCs7E7avKYXpOLI-HgsP2FSqO1zI';
 
 let myProfile = JSON.parse(localStorage.getItem('airnet_profile_v1'));
@@ -26,19 +26,15 @@ window.enableNotifications = async function() {
     }
     
     const registration = await navigator.serviceWorker.ready;
-    
-    // Проверяем наличие подписки
     let subscription = await registration.pushManager.getSubscription();
     
     if (!subscription) {
-      // Если нет - подписываемся
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
       });
     }
 
-    // Проверяем, нет ли уже такой подписки в базе
     const { data: existing } = await db.from('push_subscriptions')
       .select('id')
       .eq('user_short_id', myProfile.id)
@@ -57,7 +53,24 @@ window.enableNotifications = async function() {
     
   } catch (e) {
     console.error(e);
-    alert('Ошибка: ' + e.message);
+    alert('Ошибка подписки: ' + e.message);
+  }
+};
+
+window.disableNotifications = async function() {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      await subscription.unsubscribe();
+      await db.from('push_subscriptions').delete().eq('user_short_id', myProfile.id);
+    }
+    const checkBox = document.getElementById('check-notify');
+    if (checkBox) checkBox.classList.remove('active');
+    alert('Уведомления отключены.');
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка отключения: ' + e.message);
   }
 };
 
@@ -68,7 +81,6 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
 }
 
-// Проверка при загрузке, чтобы галочка не пропадала
 async function checkNotificationStatus() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
   try {
@@ -123,10 +135,8 @@ window.startSnow = function(count) {
     snowflake.classList.add('snowflake');
     snowflake.innerText = '❄';
     snowflake.style.left = (i * (100 / count)) + 'vw';
-    const duration = Math.random() * 5 + 5;
-    snowflake.style.animationDuration = duration + 's';
-    const delay = Math.random() * 10;
-    snowflake.style.animationDelay = delay + 's';
+    snowflake.style.animationDuration = (Math.random() * 5 + 5) + 's';
+    snowflake.style.animationDelay = (Math.random() * 10) + 's';
     snowflake.style.fontSize = (Math.random() * 6 + 8) + 'px';
     document.body.appendChild(snowflake);
   }
@@ -208,10 +218,16 @@ async function initProfile() {
     notifyItem.id = 'notify-item';
     notifyItem.className = 'theme-item';
     notifyItem.onclick = window.enableNotifications;
-    notifyItem.innerHTML = `<span>Уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
+    notifyItem.innerHTML = `<span>Включить уведомления</span><div class="theme-checkbox" id="check-notify"></div>`;
     themeSection.appendChild(notifyItem);
+
+    const disableItem = document.createElement('div');
+    disableItem.className = 'theme-item';
+    disableItem.style.color = '#d9534f';
+    disableItem.onclick = window.disableNotifications;
+    disableItem.innerHTML = `<span>Выключить уведомления</span>`;
+    themeSection.appendChild(disableItem);
     
-    // Проверяем галочку
     checkNotificationStatus();
   }
 
@@ -320,8 +336,6 @@ async function updateChatStatus(partnerId) {
 async function loadChatList() {
   const container = document.getElementById('chat-list-container');
   if (!container) return;
-  
-  // Восстанавливаем общий чат (если его нет)
   if (!document.getElementById('global-chat-item')) {
     container.innerHTML = `
       <div class="chat-item" id="global-chat-item" onclick="openGlobalChat()">
@@ -334,7 +348,6 @@ async function loadChatList() {
       </div>
     `;
   }
-  
   try {
     const { data } = await db.from('chats').select('*').or(`user1_id.eq.${myProfile.id},user2_id.eq.${myProfile.id}`);
     if (data) {
@@ -538,7 +551,8 @@ function addMessageToScreen(msg, isNew = false) {
     msgElement.innerText = msg.content;
   } else {
     msgElement.classList.add('message');
-    if (msg.sender_id === myProfile.id || msg.username === myProfile.name) msgElement.classList.add('own');
+    // ИСПРАВЛЕНИЕ: Сравниваем по sender_id, а не по имени!
+    if (msg.sender_id === myProfile.id) msgElement.classList.add('own');
     msgElement.addEventListener('touchstart', handleTouchStart, { passive: true });
     msgElement.addEventListener('touchmove', handleTouchMove, { passive: true });
     msgElement.addEventListener('touchend', handleTouchEnd, { passive: true });
@@ -552,7 +566,7 @@ function addMessageToScreen(msg, isNew = false) {
     }
     let replyHtml = msg.reply_text ? `<div class="reply-quote">${msg.reply_text}</div>` : '';
     msgElement.innerHTML = `<div class="sender">${msg.username}</div>${replyHtml}<div>${msg.content}</div>${timeHtml}`;
-    if (isNew && msg.username !== myProfile.name) {
+    if (isNew && msg.sender_id !== myProfile.id) {
       messageCount++;
       updateTitle();
       if (document.hidden) document.title = `(1) Новое сообщение | AirNet`;
@@ -597,28 +611,23 @@ async function sendMessage() {
 // ================= ПОДПИСКА =================
 function subscribeToNewMessages() {
   try {
-    db.channel('public:messages').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, payload => {
-      if (payload.eventType === 'INSERT') {
-        const newMsg = payload.new;
-        const msgChatId = newMsg.chat_id || 'global';
-        if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
-          addMessageToScreen(newMsg, true);
-          if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
-          markChatAsRead(msgChatId);
-        } else {
-          if (newMsg.sender_id !== myProfile.id && newMsg.username !== myProfile.name) {
-            showUnreadBadge(msgChatId);
-          }
+    db.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+      const newMsg = payload.new;
+      const msgChatId = newMsg.chat_id || 'global';
+      if (msgChatId == currentChatId && document.getElementById('screen-chat-room').classList.contains('active')) {
+        addMessageToScreen(newMsg, true);
+        if (newMsg.id > lastMessageId) lastMessageId = newMsg.id;
+        markChatAsRead(msgChatId);
+      } else {
+        if (newMsg.sender_id !== myProfile.id) {
+          showUnreadBadge(msgChatId);
         }
       }
-      // Обновляем главный экран при любом изменении
-      if (!document.getElementById('screen-chat-room').classList.contains('active')) {
-        loadChatList();
-      }
+      if (newMsg.chat_id) loadChatList();
     }).subscribe();
-
-    db.channel('public:chats').on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, payload => {
-      loadChatList(); // Обновляем при создании/удалении чата
+    db.channel('public:chats').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chats' }, payload => {
+      const newChat = payload.new;
+      if (newChat.user1_id === myProfile.id || newChat.user2_id === myProfile.id) loadChatList();
     }).subscribe();
   } catch (e) { console.error('subscribeToNewMessages:', e); }
 }
